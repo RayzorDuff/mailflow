@@ -9,6 +9,7 @@ import { encrypt, decrypt } from '../services/encryption.js';
 import { redactEmail } from '../utils/redact.js';
 import { getMsConfig, getMsDeviceClient, msBuiltinAppEnabled, msRefreshClient, ownAppAdmitsPersonal } from '../services/microsoftOAuthClient.js';
 import { MAILFLOW_MS_CLIENT_ID } from '../services/microsoftBuiltinApp.js';
+import { googleRefreshClient } from '../services/googleOAuthClient.js';
 import { getGoogleConfig } from '../services/oauthEnv.js';
 import { classifyRefreshFailure, clearRefreshFailure, isPersonalMicrosoftAccount, noteFreshToken, terminalRefreshError } from '../services/accountErrorCode.js';
 import { isUuid } from '../utils/uuid.js';
@@ -588,8 +589,8 @@ const googleJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2
 router.get('/google', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
 
-  const { clientId, redirectUri } = getGoogleConfig();
-  if (!clientId || !redirectUri) {
+  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
+  if (!clientId || !clientSecret || !redirectUri) {
     return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
   }
   let repair;
@@ -600,6 +601,9 @@ router.get('/google', async (req, res) => {
   req.session.oauthNonce  = oauthNonce;
   req.session.oauthUserId = req.session.userId;
   req.session.oauthRepairAccountId = repair?.id ?? null;
+  req.session.googleOAuthClientId = clientId;
+  req.session.googleOAuthRedirectUri = redirectUri;
+  req.session.googleOAuthExpiresAt = Date.now() + 10 * 60 * 1000;
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -631,15 +635,26 @@ router.get('/google/callback', async (req, res) => {
     return res.redirect(`/?oauth_error=${encodeURIComponent('Invalid OAuth state — please try again')}`);
   }
   const userId = req.session.oauthUserId;
-  if (!userId) return res.redirect(`/?oauth_error=${encodeURIComponent('OAuth session expired — please try again')}`);
+  if (!userId || userId !== req.session.userId) return res.redirect(`/?oauth_error=${encodeURIComponent('OAuth session expired — please try again')}`);
   const repairAccountId = req.session.oauthRepairAccountId ?? null;
+  const initiatedClientId = req.session.googleOAuthClientId;
+  const initiatedRedirectUri = req.session.googleOAuthRedirectUri;
+  const initiatedExpiry = req.session.googleOAuthExpiresAt;
+  delete req.session.googleOAuthClientId;
+  delete req.session.googleOAuthRedirectUri;
+  delete req.session.googleOAuthExpiresAt;
   delete req.session.oauthNonce;
   delete req.session.oauthUserId;
   delete req.session.oauthRepairAccountId;
 
   const { clientId, clientSecret, redirectUri } = getGoogleConfig();
 
+  if (!initiatedClientId || initiatedClientId !== clientId || initiatedRedirectUri !== redirectUri || !clientSecret || !(initiatedExpiry > Date.now())) {
+    return res.redirect('/?oauth_error=OAuth+configuration+changed+or+session+expired');
+  }
+
   try {
+    await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
     const tokenRes = await fetch(GOOGLE_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -728,9 +743,9 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
         UPDATE email_accounts SET
           oauth_provider = 'google',
           oauth_access_token = $1, oauth_refresh_token = $2, oauth_token_expiry = $3,
-          name = $4, oauth_public_client = false, sync_error = NULL, sync_error_code = NULL
+          name = $4, oauth_public_client = false, oauth_client_id = $6, oauth_tenant_id = NULL, sync_error = NULL, sync_error_code = NULL
         WHERE id = $5
-      `, [encrypt(access_token), encrypt(refresh_token), expiry, displayName || email, accountId]);
+      `, [encrypt(access_token), encrypt(refresh_token), expiry, displayName || email, accountId, clientId]);
     } else {
       const colors = ['#ea4335', '#fbbc04', '#34a853', '#4285f4'];
       const color = colors[Math.floor(Math.random() * colors.length)];
@@ -741,15 +756,15 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
           smtp_host, smtp_port, smtp_tls,
           auth_user,
           oauth_provider, oauth_access_token, oauth_refresh_token, oauth_token_expiry,
-          oauth_public_client, sort_order
+          oauth_public_client, oauth_client_id, sort_order
         ) VALUES ($1,$2,$3,$4,'imap',
           'imap.gmail.com', 993, true,
           'smtp.gmail.com', 587, 'STARTTLS',
           $3,
           'google', $5, $6, $7,
-          false, ${NEXT_ACCOUNT_SORT_ORDER})
+          false, $8, ${NEXT_ACCOUNT_SORT_ORDER})
         RETURNING *
-      `, [userId, displayName, email, color, encrypt(access_token), encrypt(refresh_token), expiry]);
+      `, [userId, displayName, email, color, encrypt(access_token), encrypt(refresh_token), expiry, clientId]);
       accountId = result.rows[0].id;
     }
 
@@ -781,7 +796,10 @@ export function refreshGoogleToken(account) {
 }
 
 async function doRefreshGoogleToken(account) {
-  const { clientId, clientSecret } = getGoogleConfig();
+  const config = getGoogleConfig();
+  const selected = googleRefreshClient(account, [config], config.clientId);
+  if (!selected) throw terminalRefreshError('Original Google OAuth application is unavailable: contact your administrator', 'oauth_app_config');
+  const { clientId, clientSecret } = selected;
 
   const storedRefreshToken = decrypt(account.oauth_refresh_token);
   if (!storedRefreshToken) throw terminalRefreshError('OAuth refresh token is missing or corrupted: please reconnect your account', 'oauth_reauth');
@@ -815,15 +833,20 @@ async function doRefreshGoogleToken(account) {
   const expiry = new Date(Date.now() + refreshExpiresInSecs * 1000);
 
   // Google normally omits refresh_token on refresh; COALESCE keeps the stored one.
-  await query(`
+  const saved = await query(`
     UPDATE email_accounts SET
       oauth_access_token = $1,
       oauth_refresh_token = COALESCE($2, oauth_refresh_token),
-      oauth_token_expiry = $3
-    WHERE id = $4
-  `, [encrypt(access_token), refresh_token ? encrypt(refresh_token) : null, expiry, account.id]);
+      oauth_token_expiry = $3,
+      oauth_client_id = COALESCE(oauth_client_id, $5)
+    WHERE id = $4 AND oauth_provider = 'google'
+      AND COALESCE(oauth_client_id, $5) = $5
+      AND oauth_refresh_token IS NOT DISTINCT FROM $6
+      AND oauth_access_token IS NOT DISTINCT FROM $7
+  `, [encrypt(access_token), refresh_token ? encrypt(refresh_token) : null, expiry, account.id, clientId, account.oauth_refresh_token, account.oauth_access_token ?? null]);
+  if (saved?.rowCount === 0) throw new Error('Google account credentials changed during refresh; retry with current account');
 
-  return { ...account, oauth_access_token: access_token, ...(refresh_token ? { oauth_refresh_token: refresh_token } : {}), oauth_token_expiry: expiry };
+  return { ...account, oauth_client_id: clientId, oauth_access_token: access_token, ...(refresh_token ? { oauth_refresh_token: refresh_token } : {}), oauth_token_expiry: expiry };
 }
 
 export default router;

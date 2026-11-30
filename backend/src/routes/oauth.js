@@ -9,7 +9,8 @@ import { encrypt, decrypt } from '../services/encryption.js';
 import { redactEmail } from '../utils/redact.js';
 import { getMsConfig, getMsDeviceClient, msBuiltinAppEnabled, msRefreshClient, ownAppAdmitsPersonal } from '../services/microsoftOAuthClient.js';
 import { MAILFLOW_MS_CLIENT_ID } from '../services/microsoftBuiltinApp.js';
-import { googleRefreshClient } from '../services/googleOAuthClient.js';
+import { loadGoogleClients } from '../services/googleOAuthConfig.js';
+import { googleRefreshClient, selectGoogleClient } from '../services/googleOAuthClient.js';
 import { getGoogleConfig } from '../services/oauthEnv.js';
 import { classifyRefreshFailure, clearRefreshFailure, isPersonalMicrosoftAccount, noteFreshToken, terminalRefreshError } from '../services/accountErrorCode.js';
 import { isUuid } from '../utils/uuid.js';
@@ -593,10 +594,14 @@ router.get('/google', async (req, res) => {
   try { repair = await repairTarget(req.session.userId, req.query.accountId, 'google'); }
   catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
 
-  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
-  if (!clientId || !clientSecret || !redirectUri) {
+  const requested = req.query.clientId;
+  if (requested !== undefined && typeof requested !== 'string') return res.status(400).json({ error: 'Invalid Google application' });
+  const configs = await loadGoogleClients();
+  const selected = selectGoogleClient(configs, requested ?? repair?.oauth_client_id ?? getGoogleConfig().clientId, { forNewConnection: true });
+  if (!selected) {
     return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
   }
+  const { clientId, redirectUri } = selected;
   const oauthNonce = randomBytes(16).toString('hex');
   req.session.oauthNonce  = oauthNonce;
   req.session.oauthUserId = req.session.userId;
@@ -647,12 +652,12 @@ router.get('/google/callback', async (req, res) => {
   delete req.session.oauthUserId;
   delete req.session.oauthRepairAccountId;
 
-  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
-
-  if (!initiatedClientId || initiatedClientId !== clientId || initiatedRedirectUri !== redirectUri || !clientSecret || !(initiatedExpiry > Date.now())) {
+  const selected = selectGoogleClient(await loadGoogleClients(), initiatedClientId, { forNewConnection: true });
+  if (!selected || initiatedRedirectUri !== selected.redirectUri || !(initiatedExpiry > Date.now())) {
     return res.redirect('/?oauth_error=OAuth+configuration+changed+or+session+expired');
   }
 
+  const { clientId, clientSecret, redirectUri } = selected;
   try {
     await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
     const tokenRes = await fetch(GOOGLE_TOKEN_URL, {
@@ -797,7 +802,7 @@ export function refreshGoogleToken(account) {
 
 async function doRefreshGoogleToken(account) {
   const config = getGoogleConfig();
-  const selected = googleRefreshClient(account, [config], config.clientId);
+  const selected = googleRefreshClient(account, await loadGoogleClients(), config.clientId);
   if (!selected) throw terminalRefreshError('Original Google OAuth application is unavailable: contact your administrator', 'oauth_app_config');
   const { clientId, clientSecret } = selected;
 

@@ -16,6 +16,8 @@ import { reportConnect } from '../services/connectReport.js';
 import { findOwnedAccount, findOwnedAlias } from '../services/ownership.js';
 import { setAccountOrder } from '../services/accountOrder.js';
 import { insertPasswordMailbox } from '../services/passwordMailbox.js';
+import { ALLOWED_IMAP_PORTS, ALLOWED_SMTP_PORTS, validatePort, hasHeaderInjectionChars, normalizeAccountIcon, validatePasswordMailbox } from '../services/passwordMailboxValidation.js';
+export { normalizeAccountIcon };
 
 // Serialize an account's reconnect triggers so a rapid settings change (e.g. a
 // gtd_enabled double-toggle) can't fire two overlapping disconnect→connect chains —
@@ -23,51 +25,12 @@ import { insertPasswordMailbox } from '../services/passwordMailbox.js';
 // tick armed inconsistently with the final DB value. Queued per account id.
 const reconnectQueue = createKeyedSerializer();
 
-const ALLOWED_IMAP_PORTS = new Set([143, 993]);
-const ALLOWED_SMTP_PORTS = new Set([465, 587]);
-
-function validatePort(port, allowed) {
-  const n = Number(port);
-  if (!Number.isInteger(n) || n < 1 || n > 65535) {
-    return `Port ${port} is not a valid port number`;
-  }
-  // When private/local hosts are explicitly allowed (e.g. Proton Mail Bridge on 1143/1025),
-  // skip the whitelist — the operator has already opted into unrestricted host access.
-  if (process.env.ALLOW_PRIVATE_IMAP_HOSTS === 'true') return null;
-  if (!allowed.has(n)) {
-    return `Port ${port} is not allowed. Allowed: ${[...allowed].join(', ')}`;
-  }
-  return null;
-}
-
-// Reject strings that contain characters that could inject extra email headers.
-function hasHeaderInjectionChars(str) {
-  return typeof str === 'string' && /[\r\n\0]/.test(str);
-}
-
 const router = Router();
 router.use(requireAuth);
 // Reject malformed UUID path params with a 400 before they reach a uuid-typed query (else the
 // Postgres cast error surfaces as a 500). Every :id/:aliasId in this router is a UUID.
 // A mailbox's icon (#376): exactly one emoji (a flag, a keycap or a joined sequence such as a
 // family counts as one), or none. Returns { value } with null for none, or { error }.
-const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' });
-// The whole of it must be one emoji sequence: a flag (two regional indicators), a keycap, a tag
-// flag (Scotland), or an emoji with an optional skin tone, joined (ZWJ) to more of the same. Only
-// a grapheme count let in an emoji under a pile of combining marks, a letter keycap, invisible tag
-// characters and plain text symbols such as ©.
-const EMOJI = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?!\p{Regional_Indicator})(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
-export function normalizeAccountIcon(icon) {
-  if (icon === null || icon === undefined) return { value: null };
-  if (typeof icon !== 'string') return { error: 'icon must be a string' };
-  const value = icon.trim();
-  if (!value) return { value: null };
-  if (value.length > 32 || [...GRAPHEMES.segment(value)].length !== 1 || !EMOJI.test(value)) {
-    return { error: 'icon must be a single emoji' };
-  }
-  return { value };
-}
-
 router.param('id', uuidParam('id'));
 router.param('aliasId', uuidParam('aliasId'));
 
@@ -167,29 +130,8 @@ router.post('/', async (req, res) => {
   // Google accounts are created only by the sign-in flows in routes/oauth.js, which check the
   // provider's identity token. A crafted request here makes a plain password account.
 
-  if (!name || !email_address) return res.status(400).json({ error: 'Name and email required' });
-  const { value: iconValue, error: iconError } = normalizeAccountIcon(icon);
-  if (iconError) return res.status(400).json({ error: iconError });
-  if (typeof signature_enabled !== 'boolean') return res.status(400).json({ error: 'signature_enabled must be a boolean' });
-  if (hasHeaderInjectionChars(name) || hasHeaderInjectionChars(email_address)) {
-    return res.status(400).json({ error: 'Name and email address cannot contain control characters' });
-  }
-  if (sender_name && hasHeaderInjectionChars(sender_name)) {
-    return res.status(400).json({ error: 'Sender name cannot contain control characters' });
-  }
-
-  const policy = await getConnectionPolicy();
-
-  if (imap_host) {
-    const err = (await validateHost(imap_host, { allowPrivate: policy.allowPrivateHosts }))
-      || (!policy.allowNonstandardPorts && validatePort(imap_port, ALLOWED_IMAP_PORTS));
-    if (err) return res.status(400).json({ error: `IMAP: ${err}` });
-  }
-  if (smtp_host) {
-    const err = (await validateHost(smtp_host, { allowPrivate: policy.allowPrivateHosts }))
-      || (!policy.allowNonstandardPorts && validatePort(smtp_port, ALLOWED_SMTP_PORTS));
-    if (err) return res.status(400).json({ error: `SMTP: ${err}` });
-  }
+  const { iconValue, error } = await validatePasswordMailbox({ name, email_address, icon, signature_enabled, sender_name, imap_host, imap_port, smtp_host, smtp_port });
+  if (error) return res.status(400).json({ error });
 
   try {
     const account = await insertPasswordMailbox(req.session.userId, {

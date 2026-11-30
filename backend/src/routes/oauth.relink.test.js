@@ -37,7 +37,7 @@ function buildApp() {
   const app = express();
   // The callback checks the CSRF nonce and takes the linking user from the session.
   app.use((req, _res, next) => {
-    req.session = { userId: 'user-1', oauthNonce: 'nonce-1', oauthUserId: 'user-1' };
+    req.session = { userId: 'user-1', oauthNonce: 'nonce-1', oauthUserId: 'user-1', googleOAuthClientId: process.env.GOOGLE_CLIENT_ID, googleOAuthRedirectUri: process.env.GOOGLE_REDIRECT_URI, googleOAuthExpiresAt: Date.now() + 60000, save: cb => cb() };
     next();
   });
   app.use('/oauth', oauthRoutes);
@@ -62,6 +62,9 @@ describe('OAuth re-link of an existing account', () => {
   });
 
   beforeEach(() => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'test-google-client');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-google-secret');
+    vi.stubEnv('GOOGLE_REDIRECT_URI', 'https://mail.example/oauth/google/callback');
     existingRow = OUTLOOK_ROW;
     statements = [];
     const client = {
@@ -92,6 +95,7 @@ describe('OAuth re-link of an existing account', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 

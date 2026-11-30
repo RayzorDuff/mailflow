@@ -589,14 +589,14 @@ const googleJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2
 router.get('/google', async (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
 
-  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
-  if (!clientId || !clientSecret || !redirectUri) {
-    return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
-  }
   let repair;
   try { repair = await repairTarget(req.session.userId, req.query.accountId, 'google'); }
   catch (err) { return res.status(err.status || 500).json({ error: err.message }); }
 
+  const { clientId, clientSecret, redirectUri } = getGoogleConfig();
+  if (!clientId || !clientSecret || !redirectUri) {
+    return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
+  }
   const oauthNonce = randomBytes(16).toString('hex');
   req.session.oauthNonce  = oauthNonce;
   req.session.oauthUserId = req.session.userId;

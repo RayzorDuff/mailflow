@@ -4,12 +4,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // effects (migrations). Mock it so importing oauth.js is inert.
 vi.mock('../index.js', () => ({ imapManager: {} }));
 vi.mock('../services/db.js', () => ({ query: vi.fn(), withTransaction: vi.fn() }));
-vi.mock('../services/encryption.js', () => ({ encrypt: (v) => v, decrypt: (v) => v }));
+vi.mock('../services/encryption.js', () => ({ encrypt: (v) => v, decrypt: (v) => typeof v === 'string' && v.startsWith('enc:v1:') ? v.slice(7) : v, isEncrypted: (v) => typeof v === 'string' && v.startsWith('enc:v1:') }));
 // A stand-in for MailFlow's built-in Microsoft app (#674), so no test depends on the shipped ID.
 vi.mock('../services/microsoftBuiltinApp.js', () => ({ MAILFLOW_MS_CLIENT_ID: 'builtin-app-id' }));
 
 const { query } = await import('../services/db.js');
-const { refreshMicrosoftToken } = await import('./oauth.js');
+const { refreshMicrosoftToken, refreshGoogleToken } = await import('./oauth.js');
 
 const OK_TOKENS = { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 };
 const res = (ok, body) => ({ ok, json: async () => body });
@@ -279,5 +279,43 @@ describe('Microsoft token refresh: client identity', () => {
     await expect(refreshMicrosoftToken({ id: 'b7', oauth_refresh_token: 'rt', oauth_public_client: true }))
       .rejects.toMatchObject({ message: expect.stringMatching(/Microsoft integration not configured/), accountErrorCode: 'oauth_app_config' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Google refresh client identity', () => {
+  const redirectUri = 'https://mail.example.test/oauth/google/callback';
+  const account = { id: 'google-test', oauth_client_id: 'workspace', oauth_refresh_token: 'stored-refresh', oauth_access_token: 'stored-access' };
+  beforeEach(() => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'personal');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'personal-secret');
+    vi.stubEnv('GOOGLE_REDIRECT_URI', redirectUri);
+    query.mockReset();
+    query.mockImplementation(async sql => /FROM system_settings/.test(sql)
+      ? { rows: [{ value: JSON.stringify([{ clientId: 'workspace', clientSecret: 'enc:v1:workspace-secret', redirectUri, enabled: false }]) }] }
+      : { rows: [], rowCount: 1 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(true, OK_TOKENS)));
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it('renews an existing disabled application with its own client, not the default', async () => {
+    await refreshGoogleToken(account);
+    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_id')).toBe('workspace');
+    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_secret')).toBe('workspace-secret');
+  });
+  it('fails without contacting Google when the original app is missing', async () => {
+    await expect(refreshGoogleToken({ ...account, oauth_client_id: 'missing' })).rejects.toMatchObject({ accountErrorCode: 'oauth_app_config' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+  it('binds a legacy grant to the default only after successful refresh', async () => {
+    const result = await refreshGoogleToken({ ...account, oauth_client_id: null });
+    expect(result.oauth_client_id).toBe('personal');
+    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_secret')).toBe('personal-secret');
+    const [, params] = query.mock.calls.find(([sql]) => /UPDATE email_accounts/.test(sql));
+    expect(params.slice(4)).toEqual(['personal', 'stored-refresh', 'stored-access']);
+  });
+  it('rejects a stale refresh rather than overwriting a newer sign-in', async () => {
+    query.mockImplementation(async sql => /FROM system_settings/.test(sql)
+      ? { rows: [] } : { rows: [], rowCount: 0 });
+    await expect(refreshGoogleToken({ ...account, oauth_client_id: 'personal' })).rejects.toThrow(/credentials changed/);
   });
 });

@@ -15,6 +15,7 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
     let active = true;
     api.getGoogleClients().then(apps => {
       if (!active) return;
+      if (!Array.isArray(apps) || apps.some(app => !app || typeof app.clientId !== 'string' || typeof app.label !== 'string')) throw new Error('Invalid Google application list');
       setClients(apps);
       setClientId(apps[0]?.clientId || '');
     }).catch(() => { if (active) setLoadError(true); });
@@ -68,7 +69,7 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
             {state === 'waiting' && (
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>{t('accountErrors.signInDialog.waitingGoogle')}</div>
             )}
-            {loadError && <div role="alert">{t('accountErrors.signInFailed')}</div>}
+            {(loadError || clients?.length === 0) && <div role="alert">{t('accountErrors.signInFailed')}</div>}
             {clients?.length > 1 && <label style={{ display: 'block', marginBottom: 12 }}>
               {t('googleSignIn.application', { defaultValue: 'Google application' })}
               <select value={clientId} disabled={state === 'waiting'} onChange={e => setClientId(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6 }}>

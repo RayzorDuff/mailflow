@@ -2792,7 +2792,10 @@ function AdditionalGoogleClients({ redirectUri }) {
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    api.getManagedGoogleClients().then(rows => { if (active) setApps(rows); })
+    api.getManagedGoogleClients().then(rows => {
+      if (!Array.isArray(rows) || rows.some(row => !row || typeof row.clientId !== 'string' || typeof row.label !== 'string')) throw new Error('Invalid Google application list');
+      if (active) setApps(rows);
+    })
       .catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
   }, []);
@@ -2806,7 +2809,9 @@ function AdditionalGoogleClients({ redirectUri }) {
       await api.saveGoogleClient(payload);
       setForm(empty);
       setEditing(false);
-      setApps(await api.getManagedGoogleClients());
+      const rows = await api.getManagedGoogleClients();
+      if (!Array.isArray(rows) || rows.some(row => !row || typeof row.clientId !== 'string' || typeof row.label !== 'string')) throw new Error('Application saved, but unable to reload Google application list');
+      setApps(rows);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };

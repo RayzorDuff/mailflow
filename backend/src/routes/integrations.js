@@ -236,6 +236,23 @@ router.post('/:provider', requireAdmin, async (req, res) => {
     }
   }
 
+  // Replacing the legacy client cannot silently strand existing grants, including
+  // accounts whose identity predates per-client binding. Add a second app instead.
+  if (provider === 'google') {
+    const current = getGoogleConfig().clientId;
+    const next = isOAuthSetting(config.clientId) ? config.clientId : ENV_DEFAULTS.GOOGLE_CLIENT_ID;
+    if (current && next !== current) {
+      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
+      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application. Add an additional application instead.' });
+    }
+    if (next) {
+      const clients = await loadGoogleClients();
+      if (clients.some(app => app.clientId === next && app.clientId !== current)) {
+        return res.status(409).json({ error: 'Client ID already configured as an additional application' });
+      }
+    }
+  }
+
   // Encrypt clientSecret at rest — handles both new writes and migration of legacy plaintext values
   if (config.clientSecret && !isEncrypted(config.clientSecret)) {
     config.clientSecret = encrypt(config.clientSecret);
@@ -257,6 +274,13 @@ router.post('/:provider', requireAdmin, async (req, res) => {
 
 // Delete integration config — admin only
 router.delete('/:provider', requireAdmin, async (req, res) => {
+  if (req.params.provider === 'google') {
+    const current = getGoogleConfig().clientId;
+    if (current && current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID) {
+      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
+      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application' });
+    }
+  }
   await query(
     'DELETE FROM integration_config WHERE provider = $1',
     [req.params.provider]

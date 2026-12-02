@@ -2782,6 +2782,61 @@ function IntegrationsTab() {
 // How people sign in to Microsoft and Google mailboxes: MailFlow's shared Microsoft app for
 // personal accounts, and the instance's own Microsoft and Google apps. Configuration only;
 // everyone adds their own accounts under Accounts > Add account. (#674)
+function AdditionalGoogleClients({ redirectUri }) {
+  const { t } = useTranslation();
+  const empty = { clientId: '', label: '', clientSecret: '', enabled: true };
+  const [apps, setApps] = useState([]);
+  const [form, setForm] = useState(empty);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    api.getManagedGoogleClients().then(rows => { if (active) setApps(rows); })
+      .catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, []);
+  const save = async e => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const payload = { ...form, redirectUri };
+      if (editing && !payload.clientSecret) delete payload.clientSecret;
+      await api.saveGoogleClient(payload);
+      setForm(empty);
+      setEditing(false);
+      setApps(await api.getManagedGoogleClients());
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  return <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+    <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('mailSignIn.google.additionalApps', { defaultValue: 'Additional Google applications' })}</div>
+    {apps.map(app => <div key={app.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+      <span>{app.label} — {app.enabled ? t('common.enabled', { defaultValue: 'Enabled' }) : t('common.disabled', { defaultValue: 'Disabled' })}</span>
+      <button type="button" disabled={busy} onClick={() => { setEditing(true); setForm({ clientId: app.clientId, label: app.label, enabled: app.enabled, clientSecret: '' }); }}>{t('common.edit', { defaultValue: 'Edit' })}</button>
+    </div>)}
+    <form onSubmit={save} style={{ display: 'grid', gap: 8 }}>
+      <label>{t('mailSignIn.google.applicationLabel', { defaultValue: 'Application label' })}
+        <input style={{ display: 'block', width: '100%' }} required value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
+      </label>
+      <label>{t('admin.integrations.google.clientId')}
+        <input style={{ display: 'block', width: '100%' }} required readOnly={editing} value={form.clientId} onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))} />
+      </label>
+      <label>{t('admin.integrations.google.clientSecret')}
+        <input style={{ display: 'block', width: '100%' }} type="password" autoComplete="new-password" required={!editing} value={form.clientSecret} onChange={e => setForm(f => ({ ...f, clientSecret: e.target.value }))} />
+      </label>
+      <label><input type="checkbox" checked={form.enabled} onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))} /> {t('mailSignIn.google.allowNewConnections', { defaultValue: 'Allow new connections' })}</label>
+      <div style={{ overflowWrap: 'anywhere', fontSize: 12 }}>{redirectUri}</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="submit" disabled={busy}>{t('common.save', { defaultValue: 'Save' })}</button>
+        {editing && <button type="button" disabled={busy} onClick={() => { setEditing(false); setForm(empty); }}>{t('common.cancel')}</button>}
+      </div>
+      {error && <div role="alert">{error}</div>}
+    </form>
+  </div>;
+}
+
 function MailSignInTab() {
   const { t } = useTranslation();
   const [configs, setConfigs] = useState({});
@@ -3023,6 +3078,7 @@ function MailSignInTab() {
               </div>
             )}
             {message('google')}
+            {googleConfigured && <AdditionalGoogleClients redirectUri={googleForm.redirectUri || googleRedirect} />}
           </div>
         </div>
       </>)}

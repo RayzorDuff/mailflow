@@ -597,7 +597,11 @@ router.get('/google', async (req, res) => {
   const requested = req.query.clientId;
   if (requested !== undefined && typeof requested !== 'string') return res.status(400).json({ error: 'Invalid Google application' });
   const configs = await loadGoogleClients();
-  const selected = selectGoogleClient(configs, requested ?? repair?.oauth_client_id ?? getGoogleConfig().clientId, { forNewConnection: true });
+  const repairClientId = repair ? (repair.oauth_client_id ?? getGoogleConfig().clientId) : null;
+  if (repair && requested !== undefined && requested !== repairClientId) {
+    return res.status(400).json({ error: 'Repair must use the original Google application' });
+  }
+  const selected = selectGoogleClient(configs, repair ? repairClientId : (requested ?? getGoogleConfig().clientId), { forNewConnection: !repair });
   if (!selected) {
     return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
   }
@@ -652,7 +656,7 @@ router.get('/google/callback', async (req, res) => {
   delete req.session.oauthUserId;
   delete req.session.oauthRepairAccountId;
 
-  const selected = selectGoogleClient(await loadGoogleClients(), initiatedClientId, { forNewConnection: true });
+  const selected = selectGoogleClient(await loadGoogleClients(), initiatedClientId, { forNewConnection: !repairAccountId });
   if (!selected || initiatedRedirectUri !== selected.redirectUri || !(initiatedExpiry > Date.now())) {
     return res.redirect('/?oauth_error=OAuth+configuration+changed+or+session+expired');
   }

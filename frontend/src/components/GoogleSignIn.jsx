@@ -11,6 +11,7 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
   const [clients, setClients] = useState(null);
   const [clientId, setClientId] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     api.getGoogleClients().then(apps => {
@@ -20,7 +21,7 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
       setClientId(apps[0]?.clientId || '');
     }).catch(() => { if (active) setLoadError(true); });
     return () => { active = false; };
-  }, []);
+  }, [loadAttempt]);
   const [state, setState] = useState(null); // null | 'waiting' | { result } | { error }
 
   useEffect(() => {
@@ -69,7 +70,11 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
             {state === 'waiting' && (
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>{t('accountErrors.signInDialog.waitingGoogle')}</div>
             )}
-            {(loadError || clients?.length === 0) && <div role="alert">{t('accountErrors.signInFailed')}</div>}
+            {(loadError || clients?.length === 0) && <div role="alert">
+              {t('accountErrors.signInFailed')}
+              <button type="button" onClick={() => { setLoadError(false); setClients(null); setClientId(''); setLoadAttempt(n => n + 1); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>
+            </div>}
+            {clients?.length === 1 && <div style={{ marginBottom: 12 }}>{clients[0].label}</div>}
             {clients?.length > 1 && <label style={{ display: 'block', marginBottom: 12 }}>
               {t('googleSignIn.application', { defaultValue: 'Google application' })}
               <select value={clientId} disabled={state === 'waiting'} onChange={e => setClientId(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6 }}>

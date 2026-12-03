@@ -2798,6 +2798,7 @@ function AdditionalGoogleClients({ redirectUri }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     api.getManagedGoogleClients().then(rows => {
@@ -2806,7 +2807,7 @@ function AdditionalGoogleClients({ redirectUri }) {
     })
       .catch(err => { if (active) setError(err.message); });
     return () => { active = false; };
-  }, []);
+  }, [loadAttempt]);
   const save = async e => {
     e.preventDefault();
     setBusy(true);
@@ -2825,6 +2826,7 @@ function AdditionalGoogleClients({ redirectUri }) {
   };
   return <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
     <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('mailSignIn.google.additionalApps', { defaultValue: 'Additional Google applications' })}</div>
+    {error && <button type="button" disabled={busy} onClick={() => { setError(''); setLoadAttempt(n => n + 1); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>}
     {apps.map(app => <div key={app.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
       <span>{app.label} — {app.enabled ? t('common.enabled', { defaultValue: 'Enabled' }) : t('common.disabled', { defaultValue: 'Disabled' })}</span>
       <button type="button" disabled={busy} onClick={() => { setEditing(true); setForm({ clientId: app.clientId, label: app.label, enabled: app.enabled, clientSecret: '' }); }}>{t('common.edit', { defaultValue: 'Edit' })}</button>

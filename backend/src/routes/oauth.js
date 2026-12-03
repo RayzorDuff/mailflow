@@ -686,7 +686,8 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
   const expiresInSecs = Number.isFinite(expires_in) && expires_in > 0 ? expires_in : 3600;
   const expiry = new Date(Date.now() + expiresInSecs * 1000);
 
-  if (!refresh_token) {
+  if (typeof access_token !== 'string' || !access_token) throw new Error('Invalid Google access token');
+  if (typeof refresh_token !== 'string' || !refresh_token) {
     // Without a refresh token the account dies silently in an hour. Fail loudly
     // instead of persisting a mailbox that will break by itself later.
     throw new Error('Google did not return a refresh token. Revoke this app at myaccount.google.com/permissions and reconnect.');
@@ -700,7 +701,7 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
         audience: clientId,
         issuer: ['https://accounts.google.com', 'accounts.google.com'],
       });
-      if (payload.email_verified === false) {
+      if (payload.email_verified !== true) {
         throw new Error('Google account email is not verified');
       }
       email = payload.email || null;
@@ -721,7 +722,7 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
 
     // Same repair rule as Microsoft: update the named account, and only for its own address.
     const existing = repairAccountId
-      ? (await client.query('SELECT id, email_address, oauth_provider, oauth_client_id FROM email_accounts WHERE id = $1 AND user_id = $2 FOR UPDATE', [repairAccountId, userId])).rows[0]
+      ? await findOwnedAccount(userId, repairAccountId, { columns: 'id, email_address, oauth_provider, oauth_client_id', client, forUpdate: true })
       : (await client.query('SELECT id, email_address, oauth_provider, oauth_client_id FROM email_accounts WHERE user_id = $1 AND LOWER(email_address) = LOWER($2) FOR UPDATE', [userId, email])).rows[0];
     if (repairAccountId) {
       if (!existing) throw new Error('Account not found');
@@ -799,10 +800,8 @@ export function refreshGoogleToken(account) {
 async function doRefreshGoogleToken(account) {
   // Callers cache decrypted credentials. Read the authoritative encrypted values
   // for the grant and the compare-and-swap; never compare cached plaintext to SQL.
-  const { rows: [persisted] } = await query(
-    "SELECT * FROM email_accounts WHERE id = $1 AND user_id = $2 AND oauth_provider = 'google'",
-    [account.id, account.user_id]);
-  if (!persisted) throw new Error('Google account no longer exists or ownership changed');
+  const persisted = await findOwnedAccount(account.user_id, account.id);
+  if (!persisted || persisted.oauth_provider !== 'google') throw new Error('Google account no longer exists or ownership changed');
   if (account.oauth_client_id != null && account.oauth_client_id !== persisted.oauth_client_id) {
     throw new Error('Google account application changed; reload account');
   }

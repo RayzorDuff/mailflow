@@ -241,7 +241,8 @@ router.post('/:provider', requireAdmin, async (req, res) => {
   if (provider === 'google') {
     const current = getGoogleConfig().clientId;
     const next = isOAuthSetting(config.clientId) ? config.clientId : ENV_DEFAULTS.GOOGLE_CLIENT_ID;
-    if (current && next !== current) {
+    const nextSecret = isOAuthSetting(config.clientSecret) ? (isEncrypted(config.clientSecret) ? decrypt(config.clientSecret) : config.clientSecret) : ENV_DEFAULTS.GOOGLE_CLIENT_SECRET;
+    if (current && (next !== current || !isOAuthSetting(nextSecret))) {
       const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
       if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application. Add an additional application instead.' });
     }
@@ -276,7 +277,8 @@ router.post('/:provider', requireAdmin, async (req, res) => {
 router.delete('/:provider', requireAdmin, async (req, res) => {
   if (req.params.provider === 'google') {
     const current = getGoogleConfig().clientId;
-    if (current && current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID) {
+    if (current && (current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID
+        || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_SECRET) || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_REDIRECT_URI))) {
       const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
       if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application' });
     }

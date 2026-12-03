@@ -36,3 +36,27 @@ Status: proposal for fork review; upstream agreement pending. No runtime changes
 
 ## Out of scope
 Administrative mailbox provisioning, shared mailboxes, domain-wide delegation, built-in shared Google app, identity provider changes. These are separate proposals.
+
+## Implemented concurrency contract (2026-12-03)
+
+Google authorization now uses the existing transient PostgreSQL `kv_store`.
+Each tab has its own state, bound to provider, session ID, user ID, application,
+callback and optional repair account for ten minutes. A single DELETE RETURNING
+consumes it, including denial, before exchanging a code. Sessions, state, codes
+and tokens are never included in release receipts. Restores discard pending
+state, as the existing backup contract already requires.
+
+Refresh rereads the owned mailbox from SQL, selects its persisted application,
+and compares the original persisted ciphertext, client and owner at update.
+Returned IMAP/SMTP state contains decrypted tokens; a subsequent refresh never
+compares that plaintext against ciphertext. Same-owner calls are coalesced in
+process. A credential/owner/provider/client change during exchange refuses the
+write and requires the connection to retry with current state. No refresh falls
+back from a missing original client to another application's secret.
+
+Repair locks the owned row and rechecks provider, client and address. Add Account
+cannot bypass original-client binding for an already-connected Google mailbox.
+Disabled applications reject new consent but continue renewal and owned repair.
+No account or application removal endpoint was introduced. Password/Microsoft
+configuration remains independently managed. Infrastructure/release acceptance
+is tracked in RootedOps #180; managed provisioning remains separate in PR #2.

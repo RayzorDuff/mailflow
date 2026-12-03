@@ -282,40 +282,105 @@ describe('Microsoft token refresh: client identity', () => {
   });
 });
 
-describe('Google refresh client identity', () => {
+describe('Google refresh client identity and persisted concurrency', () => {
   const redirectUri = 'https://mail.example.test/oauth/google/callback';
-  const account = { id: 'google-test', oauth_client_id: 'workspace', oauth_refresh_token: 'stored-refresh', oauth_access_token: 'stored-access' };
+  const initial = { id: 'google-test', user_id: 'owner', oauth_provider: 'google', oauth_client_id: 'workspace', oauth_refresh_token: 'enc:v1:stored-refresh', oauth_access_token: 'enc:v1:stored-access' };
+  let row;
+  let updateAllowed;
   beforeEach(() => {
+    row = { ...initial };
+    updateAllowed = true;
     vi.stubEnv('GOOGLE_CLIENT_ID', 'personal');
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'personal-secret');
     vi.stubEnv('GOOGLE_REDIRECT_URI', redirectUri);
     query.mockReset();
-    query.mockImplementation(async sql => /FROM system_settings/.test(sql)
-      ? { rows: [{ value: JSON.stringify([{ clientId: 'workspace', clientSecret: 'enc:v1:workspace-secret', redirectUri, enabled: false }]) }] }
-      : { rows: [], rowCount: 1 });
+    query.mockImplementation(async (sql, args) => {
+      if (/FROM system_settings/.test(sql)) return { rows: [{ value: JSON.stringify([{ clientId: 'workspace', clientSecret: 'enc:v1:workspace-secret', redirectUri, enabled: false }]) }] };
+      if (/SELECT \* FROM email_accounts/.test(sql)) return { rows: row && row.user_id === args[1] && row.oauth_provider === 'google' ? [{ ...row }] : [] };
+      if (/UPDATE email_accounts/.test(sql)) {
+        if (!updateAllowed || !row || row.oauth_refresh_token !== args[5] || row.oauth_access_token !== args[6] || row.user_id !== args[8]) return { rowCount: 0 };
+        row = { ...row, oauth_access_token: 'enc:v1:' + args[0], oauth_refresh_token: args[1] ? 'enc:v1:' + args[1] : row.oauth_refresh_token, oauth_client_id: args[4] };
+        return { rowCount: 1 };
+      }
+      throw new Error('Unexpected SQL');
+    });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(true, OK_TOKENS)));
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-  it('renews an existing disabled application with its own client, not the default', async () => {
-    await refreshGoogleToken(account);
-    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_id')).toBe('workspace');
-    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_secret')).toBe('workspace-secret');
+  it('renews a disabled application with its original client', async () => {
+    await refreshGoogleToken(initial);
+    expect(bodyOf(fetch.mock.calls[0]).get('client_id')).toBe('workspace');
+    expect(bodyOf(fetch.mock.calls[0]).get('client_secret')).toBe('workspace-secret');
   });
-  it('fails without contacting Google when the original app is missing', async () => {
-    await expect(refreshGoogleToken({ ...account, oauth_client_id: 'missing' })).rejects.toMatchObject({ accountErrorCode: 'oauth_app_config' });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+  it('refreshes repeatedly with decrypted returned state and rotated tokens', async () => {
+    const first = await refreshGoogleToken(initial);
+    expect(first.oauth_refresh_token).toBe('new-refresh');
+    const second = await refreshGoogleToken(first);
+    expect(second.oauth_access_token).toBe('new-access');
+    expect(bodyOf(fetch.mock.calls[1]).get('refresh_token')).toBe('new-refresh');
   });
-  it('binds a legacy grant to the default only after successful refresh', async () => {
-    const result = await refreshGoogleToken({ ...account, oauth_client_id: null });
+  it('uses persisted rotation when callers have stale cached tokens', async () => {
+    row.oauth_refresh_token = 'enc:v1:rotated';
+    await refreshGoogleToken(initial);
+    expect(bodyOf(fetch.mock.calls[0]).get('refresh_token')).toBe('rotated');
+  });
+  it('retains and returns a decrypted refresh token if Google omits rotation', async () => {
+    fetch.mockResolvedValue(res(true, { access_token: 'next' }));
+    expect((await refreshGoogleToken(initial)).oauth_refresh_token).toBe('stored-refresh');
+  });
+  it('coalesces concurrent IMAP and SMTP refresh for the same owner', async () => {
+    const [imap, smtp] = await Promise.all([refreshGoogleToken(initial), refreshGoogleToken({ ...initial })]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(imap).toEqual(smtp);
+  });
+  it('does not share an in-flight result with another owner', async () => {
+    const outcomes = await Promise.allSettled([refreshGoogleToken(initial), refreshGoogleToken({ ...initial, user_id: 'other' })]);
+    expect(outcomes.map(o => o.status)).toEqual(['fulfilled', 'rejected']);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('fails closed when the original application is missing', async () => {
+    row.oauth_client_id = 'missing';
+    await expect(refreshGoogleToken({ ...initial, oauth_client_id: 'missing' })).rejects.toMatchObject({ accountErrorCode: 'oauth_app_config' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('binds a legacy grant only after successful refresh', async () => {
+    row.oauth_client_id = null;
+    const result = await refreshGoogleToken({ ...initial, oauth_client_id: null });
     expect(result.oauth_client_id).toBe('personal');
-    expect(bodyOf(globalThis.fetch.mock.calls[0]).get('client_secret')).toBe('personal-secret');
+    expect(bodyOf(fetch.mock.calls[0]).get('client_secret')).toBe('personal-secret');
     const [, params] = query.mock.calls.find(([sql]) => /UPDATE email_accounts/.test(sql));
-    expect(params.slice(4)).toEqual(['personal', 'stored-refresh', 'stored-access']);
+    expect(params.slice(4)).toEqual(['personal', initial.oauth_refresh_token, initial.oauth_access_token, null, 'owner']);
   });
-  it('rejects a stale refresh rather than overwriting a newer sign-in', async () => {
-    query.mockImplementation(async sql => /FROM system_settings/.test(sql)
-      ? { rows: [] } : { rows: [], rowCount: 0 });
-    await expect(refreshGoogleToken({ ...account, oauth_client_id: 'personal' })).rejects.toThrow(/credentials changed/);
+  it.each(['reauthorization', 'deletion', 'reassignment'])('does not overwrite %s during refresh', async action => {
+    fetch.mockImplementation(async () => {
+      if (action === 'reauthorization') row.oauth_access_token = 'newer-sign-in';
+      if (action === 'deletion') row = null;
+      if (action === 'reassignment') row.user_id = 'other';
+      return res(true, OK_TOKENS);
+    });
+    await expect(refreshGoogleToken(initial)).rejects.toThrow(/credentials changed/);
+  });
+  it('rejects an account removed before refresh without sending credentials', async () => {
+    row = null;
+    await expect(refreshGoogleToken(initial)).rejects.toThrow(/no longer exists/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('rejects a changed application without silent fallback', async () => {
+    row.oauth_client_id = 'personal';
+    await expect(refreshGoogleToken(initial)).rejects.toThrow(/application changed/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('does not bind a legacy grant on failed refresh', async () => {
+    row.oauth_client_id = null;
+    fetch.mockResolvedValue(res(false, { error: 'invalid_grant' }));
+    await expect(refreshGoogleToken({ ...initial, oauth_client_id: null })).rejects.toMatchObject({ accountErrorCode: 'oauth_reauth' });
+    expect(row.oauth_client_id).toBeNull();
+    expect(query.mock.calls.some(([sql]) => /UPDATE email_accounts/.test(sql))).toBe(false);
+  });
+  it('rejects malformed successful responses without changing credentials', async () => {
+    fetch.mockResolvedValue(res(true, {}));
+    await expect(refreshGoogleToken(initial)).rejects.toThrow(/Invalid Google token/);
+    expect(row).toEqual(initial);
   });
 });

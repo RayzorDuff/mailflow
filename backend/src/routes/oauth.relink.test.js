@@ -14,6 +14,9 @@ vi.mock('../services/encryption.js', () => ({ encrypt: (v) => v, decrypt: (v) =>
 // Verifying a real id_token would need the provider's published signing keys.
 vi.mock('jose', () => ({ createRemoteJWKSet: vi.fn(() => ({})), jwtVerify: mocks.jwtVerify }));
 
+vi.mock('../services/googleOAuthState.js', () => ({
+  consumeGoogleAuthorization: vi.fn(async () => ({ userId: 'user-1', clientId: process.env.GOOGLE_CLIENT_ID, redirectUri: process.env.GOOGLE_REDIRECT_URI, repairAccountId: null })),
+}));
 import express from 'express';
 import oauthRoutes from './oauth.js';
 

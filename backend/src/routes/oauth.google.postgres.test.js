@@ -98,6 +98,8 @@ describe.skipIf(!ADMIN_URL)('Google multiple applications on PostgreSQL with rea
     expect((await request('/oauth/google?clientId=workspace')).status).toBe(500);
     const state = await start('workspace', '&accountId=' + account.id);
     expect((await callback(state)).headers.get('location')).toContain('oauth_success=google');
+    const repaired = (await h.pool.query('SELECT id,name FROM email_accounts WHERE id=$1', [account.id])).rows[0];
+    expect(repaired).toEqual({ id: account.id, name: 'Keep name' });
   });
   it('preserves original client when an existing mailbox is connected through Add Account', async () => {
     const state = await start('personal');

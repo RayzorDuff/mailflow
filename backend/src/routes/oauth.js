@@ -744,7 +744,7 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
         UPDATE email_accounts SET
           oauth_provider = 'google',
           oauth_access_token = $1, oauth_refresh_token = $2, oauth_token_expiry = $3,
-          name = $4, oauth_public_client = false, oauth_client_id = $6, oauth_tenant_id = NULL, sync_error = NULL, sync_error_code = NULL
+          name = COALESCE(NULLIF(name, ''), $4), oauth_public_client = false, oauth_client_id = $6, oauth_tenant_id = NULL, sync_error = NULL, sync_error_code = NULL
         WHERE id = $5 AND user_id = $7
       `, [encrypt(access_token), encrypt(refresh_token), expiry, displayName || email, accountId, clientId, userId]);
     } else {

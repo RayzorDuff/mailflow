@@ -465,6 +465,9 @@ export const api = {
     return res.ok ? (await res.json()).result : null;
   },
   getIntegrationsStatus: () => request('GET', '/integrations/status'),
+  getGoogleClients: () => request('GET', '/integrations/google/clients'),
+  getManagedGoogleClients: () => request('GET', '/integrations/google/clients/manage'),
+  saveGoogleClient: (config) => request('PUT', '/integrations/google/clients', config),
   saveIntegration: (provider, config) => request('POST', `/integrations/${provider}`, config),
   deleteIntegration: (provider) => request('DELETE', `/integrations/${provider}`),
   setMsBuiltinApp: (enabled) => request('PUT', '/integrations/microsoft/builtin-app', { enabled }),

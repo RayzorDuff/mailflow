@@ -14,6 +14,9 @@ vi.mock('../services/encryption.js', () => ({ encrypt: (v) => v, decrypt: (v) =>
 // Verifying a real id_token would need the provider's published signing keys.
 vi.mock('jose', () => ({ createRemoteJWKSet: vi.fn(() => ({})), jwtVerify: mocks.jwtVerify }));
 
+vi.mock('../services/googleOAuthState.js', () => ({
+  consumeGoogleAuthorization: vi.fn(async () => ({ userId: 'user-1', clientId: process.env.GOOGLE_CLIENT_ID, redirectUri: process.env.GOOGLE_REDIRECT_URI, repairAccountId: null })),
+}));
 import express from 'express';
 import oauthRoutes from './oauth.js';
 
@@ -37,7 +40,7 @@ function buildApp() {
   const app = express();
   // The callback checks the CSRF nonce and takes the linking user from the session.
   app.use((req, _res, next) => {
-    req.session = { userId: 'user-1', oauthNonce: 'nonce-1', oauthUserId: 'user-1' };
+    req.session = { userId: 'user-1', oauthNonce: 'nonce-1', oauthUserId: 'user-1', googleOAuthClientId: process.env.GOOGLE_CLIENT_ID, googleOAuthRedirectUri: process.env.GOOGLE_REDIRECT_URI, googleOAuthExpiresAt: Date.now() + 60000, save: cb => cb() };
     next();
   });
   app.use('/oauth', oauthRoutes);
@@ -62,6 +65,9 @@ describe('OAuth re-link of an existing account', () => {
   });
 
   beforeEach(() => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'test-google-client');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'test-google-secret');
+    vi.stubEnv('GOOGLE_REDIRECT_URI', 'https://mail.example/oauth/google/callback');
     existingRow = OUTLOOK_ROW;
     statements = [];
     const client = {
@@ -92,6 +98,7 @@ describe('OAuth re-link of an existing account', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 

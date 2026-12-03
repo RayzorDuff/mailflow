@@ -5,6 +5,7 @@ import { encrypt, decrypt, isEncrypted } from '../services/encryption.js';
 import { clearRefreshFailure } from '../services/accountErrorCode.js';
 import { getMsConfig, msBuiltinAppEnabled, msBuiltinAppShipped, msPersonalAccountsAvailable, msPersonalSignInVia, msWorkAccountsAvailable } from '../services/microsoftOAuthClient.js';
 import { getGoogleConfig, isOAuthSetting } from '../services/oauthEnv.js';
+import { googleClientChoices, loadGoogleClients, saveGoogleClient } from '../services/googleOAuthConfig.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -156,6 +157,47 @@ router.get('/status', async (req, res) => {
   });
 });
 
+// Client IDs are public OAuth identifiers, not credentials. Keep the existing
+// status contract intact; the Add Account dialog can fetch this separate list.
+router.get('/google/clients', async (_req, res) => {
+  res.json(await googleClientChoices());
+});
+
+// Additional applications are managed separately from the legacy integration.
+// Never return either ciphertext or plaintext client secrets.
+router.get('/google/clients/manage', requireAdmin, async (_req, res) => {
+  const legacyId = getGoogleConfig().clientId;
+  const configs = await loadGoogleClients();
+  res.json(configs.filter(app => app.clientId !== legacyId).map(app => ({
+    clientId: app.clientId,
+    label: app.label,
+    redirectUri: app.redirectUri,
+    enabled: app.enabled !== false,
+    hasSecret: !!app.clientSecret,
+  })));
+});
+
+router.put('/google/clients', requireAdmin, async (req, res) => {
+  const input = req.body;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return res.status(400).json({ error: 'Invalid Google OAuth application' });
+  }
+  // Every additional client uses the same callback endpoint as the default.
+  // Do not allow a newly configured application to redirect codes elsewhere.
+  const redirectUri = getGoogleConfig().redirectUri;
+  if (!redirectUri || input.redirectUri !== redirectUri) {
+    return res.status(400).json({ error: 'Use the existing Google OAuth callback URI' });
+  }
+  try {
+    const saved = await saveGoogleClient(input);
+    await recoverAfterChange(req, 'google');
+    res.json(saved);
+  } catch {
+    // No raw validation or database error here: it may include credentials.
+    res.status(400).json({ error: 'Unable to save Google OAuth application' });
+  }
+});
+
 // Offer MailFlow's built-in Microsoft app for personal accounts, or stop offering it (#674).
 // Turning it off stops new sign-ins through it; accounts already connected keep refreshing
 // through the client they were connected with. Admin only.
@@ -194,6 +236,24 @@ router.post('/:provider', requireAdmin, async (req, res) => {
     }
   }
 
+  // Replacing the legacy client cannot silently strand existing grants, including
+  // accounts whose identity predates per-client binding. Add a second app instead.
+  if (provider === 'google') {
+    const current = getGoogleConfig().clientId;
+    const next = isOAuthSetting(config.clientId) ? config.clientId : ENV_DEFAULTS.GOOGLE_CLIENT_ID;
+    const nextSecret = isOAuthSetting(config.clientSecret) ? (isEncrypted(config.clientSecret) ? decrypt(config.clientSecret) : config.clientSecret) : ENV_DEFAULTS.GOOGLE_CLIENT_SECRET;
+    if (current && (next !== current || !isOAuthSetting(nextSecret))) {
+      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
+      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application. Add an additional application instead.' });
+    }
+    if (next) {
+      const clients = await loadGoogleClients();
+      if (clients.some(app => app.clientId === next && app.clientId !== current)) {
+        return res.status(409).json({ error: 'Client ID already configured as an additional application' });
+      }
+    }
+  }
+
   // Encrypt clientSecret at rest — handles both new writes and migration of legacy plaintext values
   if (config.clientSecret && !isEncrypted(config.clientSecret)) {
     config.clientSecret = encrypt(config.clientSecret);
@@ -215,6 +275,14 @@ router.post('/:provider', requireAdmin, async (req, res) => {
 
 // Delete integration config — admin only
 router.delete('/:provider', requireAdmin, async (req, res) => {
+  if (req.params.provider === 'google') {
+    const current = getGoogleConfig().clientId;
+    if (current && (current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID
+        || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_SECRET) || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_REDIRECT_URI))) {
+      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
+      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application' });
+    }
+  }
   await query(
     'DELETE FROM integration_config WHERE provider = $1',
     [req.params.provider]

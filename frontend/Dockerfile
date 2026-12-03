@@ -1,9 +1,10 @@
 # Overridable Caddy base for hosts whose older kernels cannot exec binaries from the newest
 # Alpine package repo (e.g. some NAS units): set FRONTEND_BASE to an older tag such as
 # caddy:2.10-alpine.
+ARG NODE_BASE=node:22-alpine
 ARG FRONTEND_BASE=caddy:2-alpine
 
-FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
+FROM --platform=$BUILDPLATFORM ${NODE_BASE} AS builder
 
 WORKDIR /app
 

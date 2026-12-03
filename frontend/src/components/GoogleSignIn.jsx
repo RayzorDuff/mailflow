@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api } from '../utils/api.js';
 import { SignInResult } from './MicrosoftDeviceCode.jsx';
 
 // "Sign in with Google" inside Add account: Google's own page opens in a new tab, and the
@@ -7,6 +8,20 @@ import { SignInResult } from './MicrosoftDeviceCode.jsx';
 // Microsoft. onDone after the outcome; onCancel to go back.
 export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
   const { t } = useTranslation();
+  const [clients, setClients] = useState(null);
+  const [clientId, setClientId] = useState('');
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api.getGoogleClients().then(apps => {
+      if (!active) return;
+      if (!Array.isArray(apps) || apps.some(app => !app || typeof app.clientId !== 'string' || typeof app.label !== 'string')) throw new Error('Invalid Google application list');
+      setClients(apps);
+      setClientId(apps[0]?.clientId || '');
+    }).catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
+  }, [loadAttempt]);
   const [state, setState] = useState(null); // null | 'waiting' | { result } | { error }
 
   useEffect(() => {
@@ -29,7 +44,7 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
     // A real anchor click, as for the other sign-ins: window.open is intercepted by some
     // browser extensions.
     const a = document.createElement('a');
-    a.href = '/oauth/google';
+    a.href = '/oauth/google?' + new URLSearchParams({ clientId });
     a.target = '_blank';
     a.rel = 'opener';
     document.body.appendChild(a);
@@ -55,8 +70,19 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
             {state === 'waiting' && (
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>{t('accountErrors.signInDialog.waitingGoogle')}</div>
             )}
+            {(loadError || clients?.length === 0) && <div role="alert">
+              {t('accountErrors.signInFailed')}
+              <button type="button" onClick={() => { setLoadError(false); setClients(null); setClientId(''); setLoadAttempt(n => n + 1); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>
+            </div>}
+            {clients?.length === 1 && <div style={{ marginBottom: 12 }}>{clients[0].label}</div>}
+            {clients?.length > 1 && <label style={{ display: 'block', marginBottom: 12 }}>
+              {t('googleSignIn.application', { defaultValue: 'Google application' })}
+              <select value={clientId} disabled={state === 'waiting'} onChange={e => setClientId(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6 }}>
+                {clients.map(app => <option key={app.clientId} value={app.clientId}>{app.label}</option>)}
+              </select>
+            </label>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={openGoogle} style={primary}>{t('accountErrors.signInDialog.continueGoogle')}</button>
+              <button type="button" onClick={openGoogle} disabled={!clientId || state === 'waiting'} style={primary}>{t('accountErrors.signInDialog.continueGoogle')}</button>
               <button type="button" onClick={onCancel} style={{ ...primary, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
                 {t('common.cancel')}
               </button>

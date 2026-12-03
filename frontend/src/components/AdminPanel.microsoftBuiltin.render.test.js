@@ -82,6 +82,7 @@ beforeEach(() => {
   api.setMsBuiltinApp = async (enabled) => { switched.push(enabled); status = { ...status, builtinApp: enabled, personalVia: enabled ? status.personalVia || 'shared' : (status.personalVia === 'own' ? 'own' : null) }; return { ok: true }; };
   api.todoist.status = async () => ({ connected: false });
   api.getIntegrations = async () => ({});
+  api.getManagedGoogleClients = async () => [];
   api.saveIntegration = async (provider, config) => { saved.push([provider, config]); return { ok: true }; };
   googleStatus = { configured: false };
   api.getIntegrationsStatus = async () => ({ microsoft: status, google: googleStatus });
@@ -206,6 +207,25 @@ describe('Email providers > Google', () => {
     await fill('admin.integrations.google.clientIdPh', 'g-id');
     await fill('admin.integrations.google.clientSecretPh', 'g-secret');
   }
+
+  test('invalid additional application response does not crash the settings page', async () => {
+    googleStatus = { configured: true };
+    api.getManagedGoogleClients = async () => ({ unexpected: true });
+    await openTab('mail-signin', { isAdmin: true });
+    assert.ok(text().includes('Invalid Google application list'));
+    assert.ok(text().includes('admin.integrations.google.title'));
+  });
+
+  test('additional applications are listed without exposing stored secrets', async () => {
+    googleStatus = { configured: true };
+    api.getManagedGoogleClients = async () => [{ clientId: 'workspace-id', label: 'Workspace', enabled: true, hasSecret: true, redirectUri: CALLBACK }];
+    await openTab('mail-signin', { isAdmin: true });
+    assert.ok(text().includes('Workspace'));
+    await click(button('common.edit'));
+    const input = [...document.querySelectorAll('input')].find(i => i.value === 'workspace-id');
+    assert.ok(input?.readOnly);
+    assert.ok([...document.querySelectorAll('input[type="password"]')].every(i => i.value === ''));
+  });
 
   test('will not save without a redirect URI', async () => {
     await fillGoogle();

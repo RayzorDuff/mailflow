@@ -62,7 +62,7 @@ const connection={name:'Team',email_address:'team@example.test',imap_host:'imap.
 beforeEach(()=>{
  created=[];updated=[];retried=[];revoked=[];confirmed=null;rows=[];
  api.admin.getUsers=async()=>({users:[{id:targetId,username:'Volunteer'}],total:1});
- api.admin.getInvites=async()=>({invites:[],total:0});api.admin.oidc.getProviders=async()=>[];
+ api.admin.getInvites=async()=>({invites:[],total:0});api.admin.oidc.getProviders=async()=>({providers:[]});
  api.admin.managedMailboxes={list:async()=>rows,create:async(...data)=>created.push(data),update:async(...data)=>updated.push(data),retry:async id=>retried.push(id),revoke:async id=>revoked.push(id),remove:async()=>{}};
 });
 afterEach(async()=>{if(root)await React.act(async()=>root.unmount());root=null;});
@@ -107,9 +107,56 @@ describe('Administrator-managed mailboxes',()=>{
   rows=[{id:'assignment',name:'Team',email_address:connection.email_address,state:'active',status:'attached',connection,user_id:targetId}];
   api.admin.managedMailboxes.revoke=async()=>{throw new Error('Temporary failure');};
   await render();await click(button('admin.managedMailboxes.revoke'));
-  await React.act(async()=>assert.rejects(()=>confirmed.onConfirm(),/Temporary failure/));
-  assert.ok(document.querySelector('[role=alert]').textContent.includes('Temporary failure'));
+  await React.act(async()=>assert.rejects(()=>confirmed.onConfirm(),/mutationError/));
+  assert.ok(document.querySelector('[role=alert]').textContent.includes('mutationError'));
   assert.ok(document.body.textContent.includes(connection.email_address));
  });
 
+});
+
+const assignment = () => ({id:'assignment',name:'Team',email_address:connection.email_address,state:'active',status:'attached',connection,user_id:targetId});
+test('the actual OIDC envelope loads an empty successful inventory', async()=>{
+ await render(); assert.ok(document.body.textContent.includes('admin.managedMailboxes.empty')); assert.equal(document.querySelector('[role=alert]'),null); assert.equal(button('common.save').disabled,false);
+});
+for (const [name,breakResponse,key] of [
+ ['inventory',()=>{api.admin.managedMailboxes.list=async()=>({mailboxes:[]});},'inventoryError'],
+ ['provider',()=>{api.admin.oidc.getProviders=async()=>[];},'providersError'],
+ ['recipient',()=>{api.admin.getUsers=async()=>({users:[],total:1});},'recipientsError'],
+ ['unauthorized',()=>{api.admin.managedMailboxes.list=async()=>{throw Object.assign(new Error('sensitive backend content'),{status:403});};},'accessError'],
+ ['network',()=>{api.admin.managedMailboxes.list=async()=>{throw new Error('sensitive backend content');};},'inventoryError'],
+]) test(name+' failure is localized and disables mutations',async()=>{
+ breakResponse(); await render(); assert.ok(document.querySelector('[role=alert]').textContent.includes(key)); assert.ok(!document.body.textContent.includes('sensitive backend content')); assert.equal(button('common.save').disabled,true);
+ if (name !== 'provider' && name !== 'recipient') assert.ok(!document.body.textContent.includes('admin.managedMailboxes.empty'));
+ await submit(); assert.equal(created.length,0);
+});
+test('retry reloads recipients and providers as well as inventory',async()=>{
+ let calls=0; api.admin.oidc.getProviders=async()=>{calls++;throw new Error('unavailable');}; await render();
+ api.admin.oidc.getProviders=async()=>{calls++;return {providers:[]};}; await click(button('common.retry'));
+ assert.equal(calls,2);assert.equal(button('common.save').disabled,false);assert.equal(document.querySelector('[role=alert]'),null);
+});
+test('loading and stale inventory disable edits, rotation and revocation',async()=>{
+ rows=[assignment()]; await render(); let resolve; api.admin.managedMailboxes.list=()=>new Promise(r=>{resolve=r;});
+ await click(button('admin.managedMailboxes.refresh')); assert.equal(button('admin.managedMailboxes.edit').disabled,true); assert.equal(button('admin.managedMailboxes.revoke').disabled,true);assert.equal(button('common.save').disabled,true);
+ await React.act(async()=>resolve({bad:true}));assert.ok(document.querySelector('[role=alert]'));assert.equal(button('admin.managedMailboxes.edit').disabled,true);
+});
+test('committed save with failed refresh clears credentials and prevents duplicate write',async()=>{
+ await render();api.admin.managedMailboxes.create=async(...args)=>{created.push(args);api.admin.managedMailboxes.list=async()=>{throw new Error('refresh unavailable');};};
+ await submit();assert.equal(created.length,1);assert.ok(document.body.textContent.includes('mutationSaved'));assert.ok(document.querySelector('[role=alert]'));assert.equal(field('auth_pass').value,'');assert.equal(button('common.save').disabled,true);await submit();assert.equal(created.length,1);
+});
+test('committed revocation closes confirmation even if subsequent refresh fails',async()=>{
+ rows=[assignment()];await render();await click(button('admin.managedMailboxes.revoke'));
+ api.admin.managedMailboxes.revoke=async id=>{revoked.push(id);api.admin.managedMailboxes.list=async()=>{throw new Error('refresh unavailable');};};
+ await React.act(async()=>confirmed.onConfirm());assert.deepEqual(revoked,['assignment']);assert.ok(document.body.textContent.includes('mutationSaved'));assert.equal(button('admin.managedMailboxes.revoke').disabled,true);
+});
+test('credential rotation sends the replacement but never redisplays it',async()=>{
+ rows=[assignment()];await render();await click(button('admin.managedMailboxes.edit'));await change(field('auth_pass'),'replacement-synthetic');await submit();assert.equal(updated[0][1].auth_pass,'replacement-synthetic');assert.equal(field('auth_pass').value,'');assert.ok(!document.body.textContent.includes('replacement-synthetic'));
+});
+test('revoked inventory with erased connection remains a valid populated list',async()=>{
+ rows=[{...assignment(),state:'revoked',status:'revoked',connection:null}];await render();assert.equal(document.querySelector('[role=alert]'),null);assert.equal(button('admin.managedMailboxes.edit'),undefined);assert.ok(button('admin.managedMailboxes.remove'));
+});
+
+test('revocation clears an open editor for the revoked assignment',async()=>{
+ rows=[assignment()];await render();await click(button('admin.managedMailboxes.edit'));await click(button('admin.managedMailboxes.revoke'));
+ api.admin.managedMailboxes.revoke=async()=>{rows=[{...assignment(),state:'revoked',status:'revoked',connection:null}];};
+ await React.act(async()=>confirmed.onConfirm());assert.ok(document.querySelector('h4').textContent.includes('prepare'));assert.equal(field('auth_pass').value,'');
 });

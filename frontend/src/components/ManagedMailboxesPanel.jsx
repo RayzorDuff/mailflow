@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../utils/api.js';
+import { mailboxRows, providerRows, recipientPages, provisioningError } from '../utils/provisioningResponses.js';
+import { settings, buttonStyle } from './provisioningStyles.js';
 
 const labels = {
   "title": "admin.managedMailboxes.title",
@@ -47,18 +49,6 @@ const labels = {
 };
 
 const EMPTY = { name: '', email_address: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 587, smtp_tls: 'STARTTLS', auth_user: '', auth_pass: '', smtp_auth_user: '', smtp_auth_pass: '' };
-const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-secondary)', color: 'var(--text-primary)', boxSizing: 'border-box' };
-
-async function recipientPages(fetchPage, key) {
-  let result = [], total;
-  do {
-    const page = await fetchPage({ limit: 200, offset: result.length });
-    if (!Array.isArray(page[key])) throw new Error('Invalid recipient list');
-    result = result.concat(page[key]); total = Number(page.total);
-    if (!page[key].length) break;
-  } while (result.length < total);
-  return result;
-}
 export default function ManagedMailboxesPanel({ requestConfirmation }) {
   const { t } = useTranslation();
   const text = key => t(labels[key]);
@@ -70,22 +60,50 @@ export default function ManagedMailboxesPanel({ requestConfirmation }) {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [inventory, setInventory] = useState('loading');
+  const [dependencies, setDependencies] = useState('loading');
+  const [inventoryError, setInventoryError] = useState('');
+  const [dependencyError, setDependencyError] = useState('');
+  const [notice, setNotice] = useState('');
+  const ready = !busy && inventory === 'ready' && dependencies === 'ready';
+  const readyRef = useRef(false);
+  readyRef.current = ready;
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     let active = true;
-    setBusy(true);
-    Promise.all([api.admin.managedMailboxes.list(), recipientPages(api.admin.getUsers, 'users'), recipientPages(api.admin.getInvites, 'invites'), api.admin.oidc.getProviders()])
-      .then(([mailboxes, users, invites, providers]) => {
-        if (!Array.isArray(mailboxes) || !Array.isArray(providers)) throw new Error('Invalid managed mailbox response');
-        if (active) { setRows(mailboxes); setRecipients({ users, invites, providers }); }
-      }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setBusy(false); });
+    setBusy(true); setInventory('loading'); setDependencies('loading');
+    setInventoryError(''); setDependencyError('');
+    const inventoryLoad = api.admin.managedMailboxes.list().then(mailboxRows).then(mailboxes => {
+      if (active) { setRows(mailboxes); setInventory('ready'); }
+    }).catch(err => { if (active) { setInventory('failed'); setInventoryError(provisioningError(err, 'admin.managedMailboxes.inventoryError')); } });
+    const recipientLoad = Promise.all([
+      recipientPages(api.admin.getUsers, 'users'), recipientPages(api.admin.getInvites, 'invites'),
+      api.admin.oidc.getProviders().then(providerRows).catch(err => { throw Object.assign(new Error('providers'), { status: err.status, dependency: 'providers' }); }),
+    ]).then(([users, invites, providers]) => {
+      if (active) { setRecipients({ users, invites, providers }); setDependencies('ready'); }
+    }).catch(err => { if (active) {
+      setDependencies('failed'); setDependencyError(provisioningError(err, err.dependency === 'providers' ? 'admin.managedMailboxes.providersError' : 'admin.managedMailboxes.recipientsError'));
+    } });
+    Promise.all([inventoryLoad, recipientLoad]).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [reload]);
   const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
-  const refresh = async () => { const data = await api.admin.managedMailboxes.list(); if (!Array.isArray(data)) throw new Error('Invalid managed mailbox response'); setRows(data); };
+  const refresh = () => { readyRef.current = false; setBusy(true); setReload(n => n + 1); };
   const run = async (operation, rethrow = false) => {
-    setBusy(true); setError('');
-    try { await operation(); await refresh(); } catch (err) { setError(err.message); if (rethrow) throw err; }
-    finally { setBusy(false); }
+    if (!readyRef.current) return;
+    readyRef.current = false; setBusy(true); setError(''); setNotice('');
+    try {
+      await operation();
+      if (!alive.current) return;
+      // The write has committed. A subsequent refresh failure must never be
+      // reported as a failed write (especially inside a confirmation dialog).
+      setForm(EMPTY); setEditing(null);
+      setNotice('admin.managedMailboxes.mutationSaved'); refresh();
+    } catch (err) {
+      if (alive.current) { setError(provisioningError(err, 'admin.managedMailboxes.mutationError')); setInventory('failed'); setBusy(false); }
+      if (rethrow) throw new Error(t(provisioningError(err, 'admin.managedMailboxes.mutationError')), { cause: err });
+    }
   };
   const save = async event => {
     event.preventDefault();
@@ -103,49 +121,57 @@ export default function ManagedMailboxesPanel({ requestConfirmation }) {
     title: text(destroy ? 'remove' : 'revoke'), message: text('removalNotice'), confirmLabel: text(destroy ? 'remove' : 'revoke'),
     onConfirm: () => run(() => destroy ? api.admin.managedMailboxes.remove(row.id) : api.admin.managedMailboxes.revoke(row.id), true),
   });
-  return <section aria-label={text('title')}>
-    <h3>{text('title')}</h3>
-    <button type="button" disabled={busy} onClick={() => run(async () => {})}>{text('refresh')}</button>
-    <p>{text('description')}</p>
-    {error && <div role="alert">{error} <button type="button" disabled={busy} onClick={() => { setError(''); setReload(n => n + 1); }}>{t('common.retry')}</button></div>}
-    {rows.map(row => <div key={row.id} style={{ border: '1px solid var(--border)', padding: 12, marginBottom: 10, borderRadius: 8 }}>
-      <strong>{row.name}</strong> — {row.email_address}
-      <div>{text(row.status)} {row.connection_status && <>— {text(row.connection_status)}</>} {row.sync_error_code ? `(${row.sync_error_code})` : ''}</div>
-      <div style={{ fontSize: 12, overflowWrap: 'anywhere' }}>{text('recipient')}: {row.recipient_label || row.user_id || row.invite_id || `${row.issuer} / ${row.subject}`} {row.provider_id && <span>— {row.subject}</span>}</div>
+  return <section aria-label={text('title')} aria-busy={busy}>
+    <div style={settings.card}><h3 style={settings.title}>{text('title')}</h3>
+    <p style={settings.description}>{text('description')}</p>
+    <button type="button" style={buttonStyle(false, busy)} disabled={busy} onClick={refresh}>{text('refresh')}</button></div>
+    {busy && <p role="status" style={settings.notice}>{t('common.loading')}</p>}
+    {notice && <p role="status" style={settings.notice}>{t(notice)}</p>}
+    {(inventoryError || dependencyError) && <div role="alert" style={settings.error}>
+      {inventoryError && <p>{t(inventoryError)}</p>}{dependencyError && <p>{t(dependencyError)}</p>}
+      <button type="button" style={buttonStyle(false, busy)} disabled={busy} onClick={refresh}>{t('common.retry')}</button>
+    </div>}
+    {error && <div role="alert" style={settings.error}>{t(error)}</div>}
+    {rows.map(row => <div key={row.id} style={{ ...settings.card, opacity: inventory === 'ready' ? 1 : 0.6 }}>
+      <strong style={settings.title}>{row.name}</strong> — {row.email_address}
+      <div style={settings.meta}>{text(row.status)} {row.connection_status && <>— {text(row.connection_status)}</>}</div>
+      <div style={settings.meta}>{text('recipient')}: {row.recipient_label || row.user_id || row.invite_id || `${row.issuer} / ${row.subject}`} {row.provider_id && <span>— {row.subject}</span>}</div>
       {row.last_error && <p>{text(row.last_error === 'conflict' ? 'conflict' : 'configurationError')}</p>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+      <div style={{ ...settings.actions, marginTop: 12 }}>
         {row.state === 'active' && <>
-          <button type="button" disabled={busy} onClick={() => { setEditing(row.id); setForm({ ...EMPTY, ...row.connection, auth_pass: '', smtp_auth_pass: '' }); }}>{text('edit')}</button>
-          <button type="button" disabled={busy} onClick={() => run(() => api.admin.managedMailboxes.retry(row.id))}>{text('retry')}</button>
-          <button type="button" disabled={busy} onClick={() => remove(row, false)}>{text('revoke')}</button>
+          <button type="button" style={buttonStyle(false, !ready)} disabled={!ready} onClick={() => { setEditing(row.id); setForm({ ...EMPTY, ...row.connection, auth_pass: '', smtp_auth_pass: '' }); }}>{text('edit')}</button>
+          <button type="button" style={buttonStyle(false, !ready)} disabled={!ready} onClick={() => run(() => api.admin.managedMailboxes.retry(row.id))}>{text('retry')}</button>
+          <button type="button" style={buttonStyle(false, !ready)} disabled={!ready} onClick={() => remove(row, false)}>{text('revoke')}</button>
         </>}
-        <button type="button" disabled={busy} onClick={() => remove(row, true)}>{text('remove')}</button>
+        <button type="button" style={buttonStyle(false, !ready)} disabled={!ready} onClick={() => remove(row, true)}>{text('remove')}</button>
       </div>
     </div>)}
-    {!rows.length && !busy && <p>{text('empty')}</p>}
-    <form onSubmit={save} style={{ display: 'grid', gap: 12, marginTop: 20 }}>
-      <h4>{text(editing ? 'edit' : 'prepare')}</h4>
+    {!rows.length && inventory === 'ready' && <p style={settings.notice}>{text('empty')}</p>}
+    <form onSubmit={save} style={settings.card}>
+      <h4 style={settings.title}>{text(editing ? 'edit' : 'prepare')}</h4>
+      <fieldset disabled={!ready} style={{ ...settings.fieldset, ...settings.grid }}>
       {!editing && <>
-        <label>{text('targetType')}<select style={inputStyle} value={target.kind} onChange={e => setTarget({ kind: e.target.value, id: '', subject: '' })}>
+        <label style={settings.label}>{text('targetType')}<select style={settings.input} value={target.kind} onChange={e => setTarget({ kind: e.target.value, id: '', subject: '' })}>
           <option value="userId">{text('existingUser')}</option><option value="inviteId">{text('invitation')}</option><option value="providerId">{text('federatedIdentity')}</option>
         </select></label>
-        <label>{text('recipient')}<select style={inputStyle} required value={target.id} onChange={e => setTarget(previous => ({ ...previous, id: e.target.value }))}>
+        <label style={settings.label}>{text('recipient')}<select style={settings.input} required value={target.id} onChange={e => setTarget(previous => ({ ...previous, id: e.target.value }))}>
           <option value="">{text('chooseRecipient')}</option>
           {options.map(item => <option key={item.id} value={item.id}>{item.username || item.email || item.name}</option>)}
         </select></label>
-        {target.kind === 'providerId' && <label>{text('subject')}<input style={inputStyle} required value={target.subject} onChange={e => setTarget(previous => ({ ...previous, subject: e.target.value }))} /></label>}
+        {target.kind === 'providerId' && <label style={settings.label}>{text('subject')}<input style={settings.input} required value={target.subject} onChange={e => setTarget(previous => ({ ...previous, subject: e.target.value }))} /></label>}
       </>}
-      {['name', 'email_address', 'imap_host', 'imap_port', 'smtp_host', 'smtp_port', 'auth_user', 'auth_pass', 'smtp_auth_user', 'smtp_auth_pass'].map(key => <label key={key}>{text(key)}
-        <input style={inputStyle} value={form[key]} readOnly={!!editing && key === 'email_address'}
+      {['name', 'email_address', 'imap_host', 'imap_port', 'smtp_host', 'smtp_port', 'auth_user', 'auth_pass', 'smtp_auth_user', 'smtp_auth_pass'].map(key => <label key={key} style={settings.label}>{text(key)}
+        <input style={settings.input} value={form[key]} readOnly={!!editing && key === 'email_address'}
           required={!['smtp_auth_user', 'smtp_auth_pass'].includes(key) && !(editing && key === 'auth_pass')}
           type={key.endsWith('_pass') ? 'password' : key.endsWith('_port') ? 'number' : 'text'}
           autoComplete={key.endsWith('_pass') ? 'new-password' : 'off'} onChange={e => update(key, e.target.value)} />
       </label>)}
-      <label>{text('smtp_tls')}<select style={inputStyle} value={form.smtp_tls} onChange={e => update('smtp_tls', e.target.value)}><option value="STARTTLS">STARTTLS</option><option value="SSL">SSL/TLS</option></select></label>
+      <label style={settings.label}>{text('smtp_tls')}<select style={settings.input} value={form.smtp_tls} onChange={e => update('smtp_tls', e.target.value)}><option value="STARTTLS">STARTTLS</option><option value="SSL">SSL/TLS</option></select></label>
       {editing && <p>{text('keepCredentials')}</p>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" disabled={busy}>{t('common.save')}</button>
-        {editing && <button type="button" disabled={busy} onClick={() => { setEditing(null); setForm(EMPTY); }}>{t('common.cancel')}</button>}
+      </fieldset>
+      <div style={{ ...settings.actions, marginTop: 16 }}>
+        <button type="submit" style={buttonStyle(true, !ready)} disabled={!ready}>{t('common.save')}</button>
+        {editing && <button type="button" style={buttonStyle(false, !ready)} disabled={!ready} onClick={() => { setEditing(null); setForm(EMPTY); }}>{t('common.cancel')}</button>}
       </div>
     </form>
   </section>;

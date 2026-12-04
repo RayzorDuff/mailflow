@@ -2152,7 +2152,13 @@
       "connectionFailed": "Connessione non riuscita; verifica credenziali o impostazioni di connessione",
       "synced": "Posta sincronizzata",
       "connecting": "In attesa della connessione alla casella",
-      "refresh": "Aggiorna stato"
+      "refresh": "Aggiorna stato",
+      "inventoryError": "Impossibile caricare lo stato delle caselle. Aggiorna di nuovo prima di modificarle.",
+      "providersError": "Impossibile caricare i provider di accesso. Riprova per ricaricare tutti i destinatari.",
+      "recipientsError": "Impossibile caricare utenti o inviti. Riprova per ricaricare i destinatari.",
+      "accessError": "Accesso negato. Sblocca la sessione o accedi come amministratore, poi aggiorna.",
+      "mutationError": "Impossibile confermare la modifica. Aggiorna lo stato prima di riprovare.",
+      "mutationSaved": "Modifica salvata. Aggiorna lo stato prima di altre modifiche."
     },
     "machineCredentials": {
       "title": "Credenziali di provisioning automatico",
@@ -2168,7 +2174,9 @@
       "recipientGrants": "Permessi sui destinatari",
       "replace": "Sostituisci credenziale con nuova conferma",
       "revokeClient": "Revoca credenziali del client",
-      "revokeNotice": "Revocare tutte le credenziali di questo client? Le assegnazioni delle caselle e la posta nella cache vengono mantenute. Il client non potrà essere riabilitato."
+      "revokeNotice": "Revocare tutte le credenziali di questo client? Le assegnazioni delle caselle e la posta nella cache vengono mantenute. Il client non potrà essere riabilitato.",
+      "loadError": "Impossibile caricare i client di provisioning. Aggiorna prima di apportare modifiche.",
+      "disableNotice": "Disattivare l’API macchina e revocare tutte le credenziali dei client? Le assegnazioni e la posta in cache saranno conservate."
     }
   },
   "blockList": {

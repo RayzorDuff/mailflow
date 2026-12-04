@@ -2152,7 +2152,13 @@
       "connectionFailed": "连接失败；请检查凭据或连接设置",
       "synced": "邮件已同步",
       "connecting": "等待邮箱连接",
-      "refresh": "刷新状态"
+      "refresh": "刷新状态",
+      "inventoryError": "无法加载邮箱状态。更改之前请重试刷新。",
+      "providersError": "无法加载登录提供商。请重试以重新加载所有收件人选项。",
+      "recipientsError": "无法加载用户或邀请。请重试以重新加载收件人选项。",
+      "accessError": "访问被拒绝。请解锁或以管理员身份登录，然后刷新。",
+      "mutationError": "无法确认更改。再次尝试之前请刷新状态。",
+      "mutationSaved": "更改已保存。进行其他更改之前请刷新状态。"
     },
     "machineCredentials": {
       "title": "自动配置凭据",
@@ -2168,7 +2174,9 @@
       "recipientGrants": "收件人授权",
       "replace": "重新验证后替换凭据",
       "revokeClient": "撤销客户端凭据",
-      "revokeNotice": "是否撤销此客户端的所有凭据？邮箱分配及其缓存邮件将保留。此客户端无法重新启用。"
+      "revokeNotice": "是否撤销此客户端的所有凭据？邮箱分配及其缓存邮件将保留。此客户端无法重新启用。",
+      "loadError": "无法加载配置客户端。更改之前请刷新重试。",
+      "disableNotice": "禁用机器 API 并撤销所有客户端凭据？邮箱分配和缓存邮件将保留。"
     }
   },
   "blockList": {

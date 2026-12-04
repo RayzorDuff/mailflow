@@ -4796,13 +4796,13 @@ function UsersTab() {
   const { t } = useTranslation();
   const [confirmation, setConfirmation] = useState(null);
   return (<>
-    <SubTabs tabs={[
+    <SubTabs scrollable tabs={[
       { id: 'users', label: t('admin.systemEmail.tabUsers'), content: <UsersAndInvitesPanel /> },
       { id: 'managed', label: t('admin.managedMailboxes.title'), content: <ManagedMailboxesPanel requestConfirmation={setConfirmation} /> },
       { id: 'machine', label: t('admin.machineCredentials.title'), content: <AdminMachineCredentialsPanel requestConfirmation={setConfirmation} /> },
       { id: 'systememail', label: t('admin.systemEmail.tabEmail'), content: <SystemEmailSection /> },
     ]} />
-    <ConfirmOverlay dialog={confirmation} onClose={() => setConfirmation(null)} />
+    <ConfirmOverlay keyboard dialog={confirmation} onClose={() => setConfirmation(null)} />
   </>);
 }
 
@@ -5700,10 +5700,32 @@ function NotificationsTab() {
 }
 
 // ─── Shared confirm overlay (replaces window.confirm everywhere) ──────────────
-function ConfirmOverlay({ dialog, onClose }) {
+function ConfirmOverlay({ dialog, onClose, keyboard = false }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const dialogRef = useRef(null), closeRef = useRef(onClose), busyRef = useRef(busy);
+  closeRef.current = onClose; busyRef.current = busy;
+  // Provisioning confirmations follow SignInAgainDialog's focus convention.
+  useEffect(() => {
+    if (!keyboard || !dialog) return;
+    const previous = document.activeElement;
+    const buttons = () => [...(dialogRef.current?.querySelectorAll('button:not([disabled])') || [])];
+    (buttons()[0] || dialogRef.current)?.focus();
+    const onKey = event => {
+      if (event.key === 'Escape') { event.preventDefault(); if (!busyRef.current) closeRef.current(); return; }
+      if (event.key !== 'Tab') return;
+      const items = buttons();
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const inside = dialogRef.current?.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || !inside)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !inside)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (previous?.isConnected) previous.focus(); };
+  }, [dialog, keyboard]);
 
   // Clear transient state whenever a different dialog is opened, so a previous
   // failure never leaks into the next confirmation.
@@ -5739,7 +5761,7 @@ function ConfirmOverlay({ dialog, onClose }) {
       padding: 24,
       animation: 'backdrop-enter var(--motion-fast) var(--ease-standard) both',
     }} onClick={busy ? undefined : onClose}>
-      <div style={{
+      <div ref={dialogRef} role={keyboard ? 'dialog' : undefined} aria-modal={keyboard ? true : undefined} aria-label={keyboard ? dialog.title : undefined} tabIndex={keyboard ? -1 : undefined} style={{
         background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)',
         borderRadius: 12, padding: '24px 24px 20px', maxWidth: 360, width: '100%',
         boxShadow: 'var(--shadow-modal)',
@@ -5860,12 +5882,13 @@ function LanguageTab() {
 }
 
 // ─── Sub-tab navigator (reusable within a top-level tab panel) ───────────────
-function SubTabs({ tabs, initialTab }) {
+function SubTabs({ tabs, initialTab, scrollable = false }) {
   const [active, setActive] = useState(initialTab || tabs[0].id);
   return (
     <div>
       <div style={{
         display: 'flex', gap: 0,
+        ...(scrollable ? { overflowX: 'auto', maxWidth: '100%' } : {}),
         borderBottom: '1px solid var(--border-subtle)',
         marginBottom: 28,
       }}>

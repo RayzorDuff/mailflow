@@ -2356,7 +2356,13 @@
       "connectionFailed": "Připojení selhalo; zkontrolujte přihlašovací údaje nebo nastavení",
       "synced": "Pošta synchronizována",
       "connecting": "Čeká na připojení schránky",
-      "refresh": "Obnovit stav"
+      "refresh": "Obnovit stav",
+      "inventoryError": "Stav schránek se nepodařilo načíst. Před změnami zkuste obnovení znovu.",
+      "providersError": "Poskytovatele přihlášení se nepodařilo načíst. Zkuste znovu načíst všechny příjemce.",
+      "recipientsError": "Uživatele nebo pozvánky se nepodařilo načíst. Zkuste znovu načíst příjemce.",
+      "accessError": "Přístup odmítnut. Odemkněte relaci nebo se přihlaste jako správce a obnovte stav.",
+      "mutationError": "Změnu se nepodařilo potvrdit. Před dalším pokusem obnovte stav.",
+      "mutationSaved": "Změna uložena. Před další změnou obnovte stav."
     },
     "machineCredentials": {
       "title": "Přihlašovací údaje pro automatizovanou správu",
@@ -2372,7 +2378,9 @@
       "recipientGrants": "Oprávnění k příjemcům",
       "replace": "Nahradit přihlašovací údaj s novým ověřením",
       "revokeClient": "Odvolat přihlašovací údaje klienta",
-      "revokeNotice": "Odvolat všechny přihlašovací údaje tohoto klienta? Přiřazení schránek a jejich mezipaměť zůstanou zachovány. Klienta nelze znovu povolit."
+      "revokeNotice": "Odvolat všechny přihlašovací údaje tohoto klienta? Přiřazení schránek a jejich mezipaměť zůstanou zachovány. Klienta nelze znovu povolit.",
+      "loadError": "Klienty zřizování se nepodařilo načíst. Před změnami obnovte stav.",
+      "disableNotice": "Zakázat strojové API a odvolat všechny přihlašovací údaje klientů? Přiřazené schránky a pošta v mezipaměti zůstanou zachovány."
     }
   },
   "diagnostics": {

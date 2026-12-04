@@ -2175,7 +2175,13 @@
       "connectionFailed": "Połączenie nieudane; sprawdź dane logowania lub ustawienia połączenia",
       "synced": "Poczta zsynchronizowana",
       "connecting": "Oczekiwanie na połączenie ze skrzynką",
-      "refresh": "Odśwież stan"
+      "refresh": "Odśwież stan",
+      "inventoryError": "Nie udało się wczytać stanu skrzynek. Odśwież ponownie przed zmianami.",
+      "providersError": "Nie udało się wczytać dostawców logowania. Ponów wczytywanie wszystkich odbiorców.",
+      "recipientsError": "Nie udało się wczytać użytkowników lub zaproszeń. Ponów wczytywanie odbiorców.",
+      "accessError": "Odmowa dostępu. Odblokuj sesję lub zaloguj się jako administrator i odśwież.",
+      "mutationError": "Nie udało się potwierdzić zmiany. Odśwież stan przed ponowną próbą.",
+      "mutationSaved": "Zmiana zapisana. Odśwież stan przed kolejną zmianą."
     },
     "machineCredentials": {
       "title": "Poświadczenia automatycznego udostępniania",
@@ -2191,7 +2197,9 @@
       "recipientGrants": "Uprawnienia do odbiorców",
       "replace": "Zastąp poświadczenie po ponownym potwierdzeniu",
       "revokeClient": "Cofnij poświadczenia klienta",
-      "revokeNotice": "Cofnąć wszystkie poświadczenia tego klienta? Przypisania skrzynek i poczta w pamięci podręcznej zostaną zachowane. Nie można ponownie włączyć tego klienta."
+      "revokeNotice": "Cofnąć wszystkie poświadczenia tego klienta? Przypisania skrzynek i poczta w pamięci podręcznej zostaną zachowane. Nie można ponownie włączyć tego klienta.",
+      "loadError": "Nie udało się wczytać klientów udostępniania. Odśwież przed zmianami.",
+      "disableNotice": "Wyłączyć API maszynowe i cofnąć wszystkie poświadczenia klientów? Przypisania skrzynek i pamięć podręczna poczty zostaną zachowane."
     }
   },
   "blockList": {

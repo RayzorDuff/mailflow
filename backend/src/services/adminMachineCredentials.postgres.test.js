@@ -10,6 +10,7 @@ import {gunzipSync} from 'node:zlib';
 const h=vi.hoisted(()=>({pool:null,engine:{disconnectAccount:vi.fn(async()=>{}),clearConnectCooldown:vi.fn(),connectAccount:vi.fn(async()=>true),broadcast:vi.fn()},sessions:0}));
 vi.mock('./db.js',()=>({pool:{query:(...a)=>h.pool.query(...a),connect:(...a)=>h.pool.connect(...a)},query:(...a)=>h.pool.query(...a),withTransaction:async fn=>{const c=await h.pool.connect();try{await c.query('BEGIN');const result=await fn(c);await c.query('COMMIT');return result;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}}));
 vi.mock('../index.js',()=>({imapManager:h.engine}));
+import {recordOidcConfirmation} from './oidcConfirmation.js';
 import {runMigrations} from './migrations.js';
 import {issueMachineClient,machineOperation,MACHINE_SCOPES,setMachinePolicy,replaceMachineCredential,revokeMachineClient,lookupMachineCredential} from './adminMachineCredentials.js';
 import {matchAdminMachineRoute} from './adminMachineAllowlist.js';
@@ -32,7 +33,7 @@ describe.skipIf(!URL)('Machine provisioning on PostgreSQL and the production aut
   const url=new globalThis.URL(URL);url.pathname='/'+database;h.pool=new pg.Pool({connectionString:url.toString()});
   await runMigrations();await runMigrations();
   const app=express();app.set('imapManager',h.engine);
-  mountApiAuth(app,(req,_res,next)=>{h.sessions++;req.session={userId:req.get('x-user'),username:'admin',locked:req.get('x-locked')==='yes',cookie:{},destroy:cb=>cb(),save:cb=>cb()};next();});
+  mountApiAuth(app,(req,_res,next)=>{h.sessions++;req.session={userId:req.get('x-user'),username:'admin',locked:req.get('x-locked')==='yes',...(h.confirmation?{oidcConfirmation:{...h.confirmation}}:{}),cookie:{},destroy:cb=>cb(),save:cb=>cb()};next();});
   app.use('/api/admin/machine-credentials',credentialRoutes);
   app.get('/api/accounts',(req,res)=>res.json({browser:req.session?.userId??null}));
   app.use((err,_req,res,next)=>{void err;void next;res.status(500).json({error:'Test application error'});});
@@ -46,7 +47,7 @@ describe.skipIf(!URL)('Machine provisioning on PostgreSQL and the production aut
   user=(await h.pool.query('SELECT * FROM users WHERE id=$1',[actor])).rows[0];
   invite=(await h.pool.query("INSERT INTO invites(email,token,created_by,expires_at) VALUES ('invited@example.test','synthetic-invite',$1,now()+interval '1 hour') RETURNING *",[actor])).rows[0];
   provider=(await h.pool.query("INSERT INTO oidc_providers(name,slug,issuer_url,client_id,client_secret) VALUES ('Example','example','https://id.example.test','client','secret') RETURNING *")).rows[0];
-  h.sessions=0;vi.clearAllMocks();
+  h.sessions=0;h.confirmation=null;vi.clearAllMocks();
  });
  const proof={confirmedWith:'password'};
  const enable=()=>setMachinePolicy(user,proof,true);
@@ -126,9 +127,10 @@ describe.skipIf(!URL)('Machine provisioning on PostgreSQL and the production aut
  it('requires explicit cached-mail deletion, revokes only the assigned account and never resurrects it on replay',async()=>{
   const c=await issue();const a=await create(c),id=a.result.id;
   await h.pool.query("INSERT INTO messages(account_id,uid,folder,subject) VALUES ($1,1,'INBOX','Cached')",[a.result.account_id]);
+  await h.pool.query("INSERT INTO scheduled_messages(user_id,account_id,client_key,send_at,due_at) VALUES ($1,$2,gen_random_uuid(),now()+interval '1 day',now()+interval '1 day')",[owner,a.result.account_id]);
   await h.pool.query("INSERT INTO email_accounts(user_id,name,email_address) VALUES ($1,'Personal','personal@example.test')",[owner]);
   await expect(op(c,'revoke',id,'revoke-1',{})).rejects.toMatchObject({status:400});
-  const revoked=await op(c,'revoke',id,'revoke-1',{deleteCachedMail:true});expect(revoked.result.status).toBe('revoked');
+  const revoked=await op(c,'revoke',id,'revoke-1',{deleteCachedMail:true});expect(revoked.result.status).toBe('revoked');expect((await h.pool.query('SELECT id FROM scheduled_messages')).rows).toHaveLength(0);
   expect((await h.pool.query('SELECT id FROM messages')).rows).toHaveLength(0);expect((await h.pool.query('SELECT email_address FROM email_accounts')).rows).toEqual([{email_address:'personal@example.test'}]);
   await create(c);expect((await h.pool.query('SELECT email_address FROM email_accounts')).rows).toHaveLength(1);
   expect((await h.pool.query('SELECT configuration FROM managed_mailboxes WHERE id=$1',[id])).rows[0].configuration).toBeNull();
@@ -165,6 +167,24 @@ describe.skipIf(!URL)('Machine provisioning on PostgreSQL and the production aut
   await h.pool.query("UPDATE oidc_providers SET issuer_url='https://changed.example.test' WHERE id=$1",[provider.id]);
   await expect(create(c,'issuer-change',{...config,email_address:'later@example.test'},{providerId:provider.id,subject:'approved-subject'})).rejects.toMatchObject({status:403});
  });
+ it('consumes fresh SSO confirmation once and bounds its credential lifetime',async()=>{
+  await enable();await h.pool.query('UPDATE users SET password_hash=NULL WHERE id=$1',[actor]);
+  await h.pool.query("INSERT INTO user_identities(user_id,provider_id,issuer,subject) VALUES ($1,$2,'https://id.example.test','admin-subject')",[actor,provider.id]);
+  const session={};recordOidcConfirmation(session,actor,provider);h.confirmation=session.oidcConfirmation;
+  const body={name:'SSO client',scopes:MACHINE_SCOPES,targets:[{userId:owner}],expiresInDays:30},headers={'x-user':actor,'X-Requested-With':'MailFlow'};
+  const first=await request('/api/admin/machine-credentials',null,'POST',body,headers);expect(first.status).toBe(201);
+  expect((await request('/api/admin/machine-credentials',null,'POST',body,headers)).status).toBe(400);
+  recordOidcConfirmation(session,actor,provider);h.confirmation=session.oidcConfirmation;
+  expect((await request('/api/admin/machine-credentials',null,'POST',{...body,expiresInDays:90},headers)).status).toBe(400);
+  expect((await h.pool.query('SELECT id FROM admin_machine_credentials')).rows).toHaveLength(1);
+ });
+ it('replays a committed mutation after a connection effect fails without duplicating its mailbox',async()=>{
+  const c=await issue(),body={target:{userId:owner},configuration:config},headers={'Idempotency-Key':'lost-response'};
+  h.engine.disconnectAccount.mockRejectedValueOnce(new Error('Synthetic connection effect failure'));
+  expect((await request(basePath,c.token,'POST',body,headers)).status).toBe(503);
+  const retried=await request(basePath,c.token,'POST',body,headers);expect(retried.status).toBe(201);
+  expect((await h.pool.query('SELECT id FROM email_accounts')).rows).toHaveLength(1);
+ });
  it('accepts explicit existing assignment grants but prevents another client claiming them',async()=>{
   const m=await createManagedMailbox(actor,{userId:owner},config);await attachManagedMailboxes(owner);
   const c=await issue({targets:[],assignmentIds:[m.id]});expect((await op(c,'status',m.id)).result.id).toBe(m.id);
@@ -190,7 +210,7 @@ describe.skipIf(!URL)('Machine provisioning on PostgreSQL and the production aut
   const c=await issue();
   expect((await request(basePath,c.token,'POST',{target:{userId:owner},configuration:config})).status).toBe(400);
   const malformed=await nativeFetch(base+basePath,{method:'POST',headers:{Authorization:'Bearer '+c.token,'Content-Type':'application/json','Idempotency-Key':'malformed'},body:'{bad-json-private-password'});expect(malformed.status).toBe(400);expect(await malformed.text()).not.toContain('bad-json-private-password');
-  await h.pool.query("INSERT INTO kv_store(key,value,expires_at) VALUES ($1,'300',now()+interval '5 minutes')",['rl:machine-client:'+c.client.id]);
+  await h.pool.query("INSERT INTO kv_store(key,value,expires_at) VALUES ($1,'300',now()+interval '5 minutes') ON CONFLICT(key) DO UPDATE SET value='300',expires_at=EXCLUDED.expires_at",['rl:machine-client:'+c.client.id]);
   const limited=await request(basePath,c.token,'POST',{}, {'Idempotency-Key':'limited'});expect(limited.status).toBe(429);expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
  });
  it('refuses stale SSO providers and missing confirmation proof at the issuance transaction',async()=>{

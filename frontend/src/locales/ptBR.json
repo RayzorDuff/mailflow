@@ -2152,7 +2152,13 @@
       "connectionFailed": "Falha na conexão; revise as credenciais ou as configurações de conexão",
       "synced": "Correio sincronizado",
       "connecting": "Aguardando conexão com a caixa",
-      "refresh": "Atualizar status"
+      "refresh": "Atualizar status",
+      "inventoryError": "Não foi possível carregar o estado das caixas. Atualize novamente antes de alterar.",
+      "providersError": "Não foi possível carregar os provedores de acesso. Tente recarregar todos os destinatários.",
+      "recipientsError": "Não foi possível carregar usuários ou convites. Tente recarregar os destinatários.",
+      "accessError": "Acesso negado. Desbloqueie a sessão ou entre como administrador e atualize.",
+      "mutationError": "Não foi possível confirmar a alteração. Atualize o estado antes de tentar novamente.",
+      "mutationSaved": "Alteração salva. Atualize o estado antes de outra alteração."
     }
   },
   "blockList": {

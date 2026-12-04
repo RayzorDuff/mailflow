@@ -2152,7 +2152,13 @@
       "connectionFailed": "Échec de connexion ; vérifiez les identifiants ou les paramètres de connexion",
       "synced": "Courrier synchronisé",
       "connecting": "En attente de connexion à la boîte",
-      "refresh": "Actualiser l’état"
+      "refresh": "Actualiser l’état",
+      "inventoryError": "Impossible de charger l’état des boîtes. Réessayez l’actualisation avant toute modification.",
+      "providersError": "Impossible de charger les fournisseurs de connexion. Réessayez pour recharger les destinataires.",
+      "recipientsError": "Impossible de charger les utilisateurs ou invitations. Rechargez les choix de destinataires.",
+      "accessError": "Accès refusé. Déverrouillez la session ou connectez-vous comme administrateur, puis actualisez.",
+      "mutationError": "La modification n’a pas pu être confirmée. Actualisez l’état avant de réessayer.",
+      "mutationSaved": "Modification enregistrée. Actualisez l’état avant toute autre modification."
     }
   },
   "blockList": {

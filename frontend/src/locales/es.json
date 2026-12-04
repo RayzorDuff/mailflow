@@ -2152,7 +2152,13 @@
       "connectionFailed": "Conexión fallida; revise las credenciales o los ajustes de conexión",
       "synced": "Correo sincronizado",
       "connecting": "Esperando conexión del buzón",
-      "refresh": "Actualizar estado"
+      "refresh": "Actualizar estado",
+      "inventoryError": "No se pudo cargar el estado de los buzones. Vuelva a actualizar antes de hacer cambios.",
+      "providersError": "No se pudieron cargar los proveedores de acceso. Reintente para cargar todos los destinatarios.",
+      "recipientsError": "No se pudieron cargar usuarios o invitaciones. Reintente para cargar los destinatarios.",
+      "accessError": "Acceso denegado. Desbloquee la sesión o acceda como administrador y actualice.",
+      "mutationError": "No se pudo confirmar el cambio. Actualice el estado antes de volver a intentarlo.",
+      "mutationSaved": "Cambio guardado. Actualice el estado antes de realizar otro cambio."
     }
   },
   "blockList": {

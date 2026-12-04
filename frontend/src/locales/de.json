@@ -2152,7 +2152,13 @@
       "connectionFailed": "Verbindung fehlgeschlagen; Zugangsdaten oder Verbindungseinstellungen prüfen",
       "synced": "E-Mails synchronisiert",
       "connecting": "Wartet auf Postfachverbindung",
-      "refresh": "Status aktualisieren"
+      "refresh": "Status aktualisieren",
+      "inventoryError": "Der Postfachstatus konnte nicht geladen werden. Aktualisieren Sie vor Änderungen erneut.",
+      "providersError": "Anmeldeanbieter konnten nicht geladen werden. Laden Sie alle Empfängeroptionen erneut.",
+      "recipientsError": "Benutzer oder Einladungen konnten nicht geladen werden. Laden Sie die Empfängeroptionen erneut.",
+      "accessError": "Zugriff verweigert. Entsperren Sie die Sitzung oder melden Sie sich als Administrator an und aktualisieren Sie.",
+      "mutationError": "Die Änderung konnte nicht bestätigt werden. Aktualisieren Sie den Status vor einem erneuten Versuch.",
+      "mutationSaved": "Änderung gespeichert. Aktualisieren Sie den Status vor weiteren Änderungen."
     }
   },
   "blockList": {

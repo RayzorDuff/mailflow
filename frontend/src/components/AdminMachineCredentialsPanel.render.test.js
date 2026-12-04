@@ -53,6 +53,7 @@ globalThis.__VITE_ENV__ = { MODE: 'test', DEV: false, PROD: true };
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' });
 
 const React = await import('react');
+const i18next = (await import('i18next')).default;
 const {useStore} = await import('../store/index.js');
 const { createRoot } = await import('react-dom/client');
 const { api } = await import('../utils/api.js');
@@ -60,13 +61,13 @@ const Panel=(await import('./AdminMachineCredentialsPanel.jsx')).default;
 let root,data,calls,confirmed;
 const userId='11111111-1111-4111-8111-111111111111';
 beforeEach(()=>{
- calls=[];confirmed=null;useStore.setState({user:{id:userId,isAdmin:true},isLocked:false});
+ calls=[];confirmed=null;i18next.language='en';useStore.setState({user:{id:userId,isAdmin:true},isLocked:false,showAdmin:true});
  data={enabled:false,clients:[],scopes:['mailboxes:create','mailboxes:status'],expiryChoices:[1,7,30,90],reauth:'password'};
  api.get=async()=>data;api.post=async(path,body)=>{calls.push({path,body});return {token:'mfam_one-time-secret'};};
  api.put=async(path,body)=>{calls.push({path,body});data={...data,enabled:body.enabled};return {ok:true};};
  api.delete=async(path)=>{calls.push({path});return {ok:true};};
  api.admin.getUsers=async()=>({users:[{id:userId,username:'Approved user'}],total:1});api.admin.getInvites=async()=>({invites:[],total:0});
- api.admin.oidc.getProviders=async()=>[];api.admin.managedMailboxes.list=async()=>[];
+ api.admin.oidc.getProviders=async()=>({providers:[]});api.admin.managedMailboxes.list=async()=>[];
 });
 afterEach(async()=>{if(root)await React.act(async()=>root.unmount());root=null;});
 const button=label=>[...document.querySelectorAll('button')].find(b=>b.textContent===label);
@@ -112,6 +113,50 @@ describe('Machine credential administration',()=>{
  test('revocation confirms credential-only removal and keeps a failed confirmation open',async()=>{
   data.enabled=true;data.clients=[{id:'client',name:'Provisioner',scopes:[],targets:[],assignmentIds:[],credentials:[]}];await render();
   await click(button('admin.machineCredentials.revokeClient'));assert.equal(calls.length,0);assert.equal(confirmed.message,'admin.machineCredentials.revokeNotice');
-  api.delete=async()=>{throw new Error('Temporary failure');};await React.act(async()=>{await assert.rejects(confirmed.onConfirm(),/Temporary failure/);});assert.ok(document.querySelector('[role=alert]'));
+  api.delete=async()=>{throw new Error('Temporary failure');};await React.act(async()=>{await assert.rejects(confirmed.onConfirm(),/mutationError/);});assert.ok(document.querySelector('[role=alert]'));
  });
+});
+
+test('the native OIDC envelope loads machine options',async()=>{
+ await render();assert.equal(document.querySelector('[role=alert]'),null);assert.ok(button('admin.machineCredentials.enable'));
+});
+for (const [name,breakResponse,key] of [
+ ['machine',()=>{api.get=async()=>({enabled:true});},'loadError'],
+ ['provider',()=>{api.admin.oidc.getProviders=async()=>[];},'providersError'],
+ ['recipient',()=>{api.admin.getUsers=async()=>({users:null,total:0});},'recipientsError'],
+ ['inventory',()=>{api.admin.managedMailboxes.list=async()=>({mailboxes:[]});},'inventoryError'],
+ ['unauthorized',()=>{api.get=async()=>{throw Object.assign(new Error('sensitive server data'),{status:401});};},'accessError'],
+]) test('invalid '+name+' response is localized and retryable',async()=>{
+ breakResponse();await render();assert.ok(document.querySelector('[role=alert]').textContent.includes(key));assert.ok(!document.body.textContent.includes('sensitive server data'));assert.equal(document.querySelector('form'),null);
+});
+test('retry reloads every dependency and enables fresh controls',async()=>{
+ api.get=async()=>{throw new Error('unavailable');};await render();api.get=async()=>data;await click(button('common.retry'));assert.equal(document.querySelector('[role=alert]'),null);assert.equal(button('admin.machineCredentials.enable').disabled,false);
+});
+test('a successful issuance keeps its one-time secret when the inventory refresh fails',async()=>{
+ data.enabled=true;await render();api.post=async(path,body)=>{calls.push({path,body});api.admin.managedMailboxes.list=async()=>{throw new Error('unavailable');};return {token:'mfam_committed-once'};};
+ await submit();assert.ok(document.querySelector('code').textContent.includes('mfam_committed-once'));assert.ok(document.querySelector('[role=alert]'));assert.ok(document.body.textContent.includes('mutationSaved'));assert.equal(button('admin.apiTokens.createButton').disabled,true);
+ await submit();assert.equal(calls.length,1);assert.equal(document.querySelector('input[maxlength]').value,'');
+});
+test('an atomic lock and unlock invalidates a pending response before React renders',async()=>{
+ data.enabled=true;let resolve;api.post=()=>new Promise(r=>{resolve=r;});await render();await submit();
+ await React.act(async()=>{useStore.setState({isLocked:true});useStore.setState({isLocked:false});});
+ await React.act(async()=>resolve({token:'mfam_batched-lock-secret'}));assert.equal(document.querySelector('code'),null);
+});
+test('account switching discards a pending credential response',async()=>{
+ data.enabled=true;let resolve;api.post=()=>new Promise(r=>{resolve=r;});await render();await submit();
+ await React.act(async()=>useStore.setState({user:{id:'another-user',isAdmin:true}}));await React.act(async()=>resolve({token:'mfam_old-user-secret'}));assert.equal(document.querySelector('code'),null);
+});
+test('unmounting discards a pending credential response',async()=>{
+ data.enabled=true;let resolve;api.post=()=>new Promise(r=>{resolve=r;});await render();await submit();await React.act(async()=>root.unmount());root=null;
+ await React.act(async()=>resolve({token:'mfam_after-unmount'}));assert.ok(!document.body.textContent.includes('mfam_after-unmount'));
+});
+test('expiry units follow the app language rather than the English browser',async()=>{
+ i18next.language='fr';await render();assert.ok([...document.querySelectorAll('option')].some(o=>o.textContent==='1 jour'||o.textContent==='1 jour'));assert.ok(![...document.querySelectorAll('option')].some(o=>o.textContent==='1 day'));
+});
+test('disabling requires confirmation before revoking all credentials',async()=>{
+ data.enabled=true;await render();await click(button('admin.machineCredentials.disable'));assert.equal(calls.length,0);assert.equal(confirmed.message,'admin.machineCredentials.disableNotice');await React.act(async()=>confirmed.onConfirm());assert.equal(calls[0].body.enabled,false);
+});
+test('a committed client revocation does not reject confirmation on refresh failure',async()=>{
+ data.enabled=true;data.clients=[{id:'client',name:'Provisioner',scopes:[],targets:[],assignmentIds:[],credentials:[]}];await render();await click(button('admin.machineCredentials.revokeClient'));
+ api.delete=async()=>{api.get=async()=>{throw new Error('unavailable');};return {ok:true};};await React.act(async()=>confirmed.onConfirm());assert.ok(document.querySelector('[role=alert]'));assert.ok(document.body.textContent.includes('mutationSaved'));assert.equal(button('admin.machineCredentials.revokeClient').disabled,true);
 });

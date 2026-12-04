@@ -4,15 +4,15 @@ Fork contribution for upstream #851; maintainer feedback and upstream submission
 approval remain pending. Review base is frozen managed-mailbox PR #2
 `06a7d4397578e6a8c98ab5ee00195757e22faf27`. PR #1 is not an ancestor or dependency.
 The initial development head `a4e39f6ad05d34be7c28f1a30be226e359bdec0f` is preserved
-as an ancestor. No version change, merge, provider mutation, deployment or image
+as an ancestor. No version change, pull-request merge, provider mutation, deployment or image
 publication occurred.
 
 ## Source identity
 
-Runtime: `db3b158f327066dec85f883ce6915870a91113c7`.
-Exact tested tree: `3e1082de3e7509eda6cd10711d38cb8cdabf73c3`.
+Runtime: `b7cf2521ab27e93a20c72f6567b7e2d9bd0c53c4`.
+Exact tested tree: `7474684ac36b6868b6a6130451b58b9a2374aa98`.
 Backend subtree: `50b179bf01acfda6ac629b5ee1f503cc649a829b`.
-Frontend subtree: `18ecb80f8a091445d385ebb7647902e49c77cda2`.
+Frontend subtree: `5490d736315051e309b5ea74ae78a351b6a9fd51`.
 
 GitHub Git tree identities were compared against the locally tested source.
 This validation document is a subsequent documentation-only commit; its backend
@@ -26,9 +26,9 @@ credentials, mocked DNS/provider connection boundaries. No live provider was use
 | Check | Result |
 | --- | --- |
 | Complete backend | 4,974 passed, three existing skips; 288 files passed, one skipped |
-| Complete frontend | 4,895 passed; no skips; 551 suites |
+| Complete frontend | 4,896 passed; no skips; 551 suites |
 | Machine allowlist and real PostgreSQL security suite | 39 passed, including 25 database/HTTP lifecycle tests |
-| Final machine credential UI regressions | Six passed |
+| Final machine credential UI regressions | Seven passed |
 | Backend, plugin-boundary and frontend lint | Passed |
 | Frontend production build | Passed |
 | All 11 locales | Coverage, uniqueness and hardcoded-copy checks passed |
@@ -38,8 +38,10 @@ credentials, mocked DNS/provider connection boundaries. No live provider was use
 No new machine or managed-mailbox security test was skipped. The three backend
 skips are inherited Microsoft placeholder cases and the Watch classification
 case. PostgreSQL tests require `MAILFLOW_TEST_DATABASE_URL`; a run without it is
-not database acceptance. The final component render suite was rerun after removing
-an unused lint directive; that cleanup made no functional frontend change.
+not database acceptance. The full frontend suite was rerun after adding the final lock-transition guard.
+Its seven component regressions include a late secret response arriving after
+the browser locks and unlocks again; that response must remain undisclosed.
+The backend subtree remains identical to its complete acceptance run.
 
 The real-database suite exercises default-off migration/rerun, administrator
 session/CSRF/screen-lock protection, fresh password/TOTP/SSO confirmation, one-use
@@ -59,15 +61,15 @@ mailbox tests also pass in the full suite.
 ## Separate compatibility candidate
 
 Branch `test/admin-machine-google-compat`:
-`074274d836fbe63ce8931f2cb06293743b1ac62f`, tree
-`73ccabac216f573f1b8220f35c49af7a7c6f4037`.
+`06dd61ac8adcc74192daa9b5f8b3928cfc25a219`, tree
+`cdda9b5d0a7c21bf590801b42b0b592b6edee2c6`.
 
 It combines PR #3 with the preserved PR #1/#2 compatibility candidate
 `34b1bf92db532cd56eb2a220f3f8bcd7eedbc360`; that existing branch and both independent
 feature branches were left unchanged.
 
 Selected compatibility acceptance: 194 backend tests passed, two existing skips;
-2,278 frontend tests passed; backend lint and frontend build passed. Backend
+2,279 frontend tests passed; backend lint and frontend build passed. Backend
 selection includes `adminMachine`, `managedMailboxes`, `oidc.managed`, `oauth`,
 `googleOAuth` and `accounts.oauthEdit`. Frontend selection includes machine
 administration, Google sign-in, built-in-provider administration and all locale

@@ -2152,7 +2152,13 @@
       "connectionFailed": "Connection failed; review credentials or connection settings",
       "synced": "Mail synchronized",
       "connecting": "Waiting for the mailbox connection",
-      "refresh": "Refresh status"
+      "refresh": "Refresh status",
+      "inventoryError": "Mailbox status could not be loaded. Retry the refresh before making changes.",
+      "providersError": "Sign-on providers could not be loaded. Retry to reload all recipient options.",
+      "recipientsError": "Users or invitations could not be loaded. Retry to reload all recipient options.",
+      "accessError": "Access was refused. Unlock or sign in as an administrator, then refresh.",
+      "mutationError": "The change could not be confirmed. Refresh status before trying again.",
+      "mutationSaved": "Change saved. Refresh status before making another change."
     },
     "machineCredentials": {
       "title": "Machine provisioning credentials",
@@ -2168,7 +2174,9 @@
       "recipientGrants": "Recipient grants",
       "replace": "Replace credential with fresh confirmation",
       "revokeClient": "Revoke client credentials",
-      "revokeNotice": "Revoke every credential for this client? Mailbox assignments and their cached mail are preserved. This client cannot be re-enabled."
+      "revokeNotice": "Revoke every credential for this client? Mailbox assignments and their cached mail are preserved. This client cannot be re-enabled.",
+      "loadError": "Provisioning clients could not be loaded. Retry the refresh before making changes.",
+      "disableNotice": "Disable the machine API and revoke every client credential? Mailbox assignments and cached mail are preserved."
     }
   },
   "blockList": {

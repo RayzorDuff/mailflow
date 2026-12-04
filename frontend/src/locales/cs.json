@@ -2357,6 +2357,22 @@
       "synced": "Pošta synchronizována",
       "connecting": "Čeká na připojení schránky",
       "refresh": "Obnovit stav"
+    },
+    "machineCredentials": {
+      "title": "Přihlašovací údaje pro automatizovanou správu",
+      "description": "Povolte důvěryhodným nástrojům spravovat výslovně přidělené jednotlivé schránky. Bez přístupu k obsahu pošty či osobním účtům.",
+      "enabled": "Strojové API je povoleno",
+      "disabled": "Strojové API je zakázáno",
+      "enable": "Povolit s novým ověřením",
+      "disable": "Zakázat a odvolat všechny přihlašovací údaje",
+      "grantsNotice": "Vyberte přesné příjemce nových přiřazení a konkrétní stávající přiřazení. Ostatní přiřazení těchto uživatelů nebudou zpřístupněna.",
+      "none": "Není vybrán poskytovatel",
+      "existingAssignments": "Oprávnění ke stávajícím přiřazením",
+      "clients": "Klienti automatizované správy",
+      "recipientGrants": "Oprávnění k příjemcům",
+      "replace": "Nahradit přihlašovací údaj s novým ověřením",
+      "revokeClient": "Odvolat přihlašovací údaje klienta",
+      "revokeNotice": "Odvolat všechny přihlašovací údaje tohoto klienta? Přiřazení schránek a jejich mezipaměť zůstanou zachovány. Klienta nelze znovu povolit."
     }
   },
   "diagnostics": {

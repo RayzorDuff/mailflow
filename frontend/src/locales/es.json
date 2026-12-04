@@ -2153,6 +2153,22 @@
       "synced": "Correo sincronizado",
       "connecting": "Esperando conexión del buzón",
       "refresh": "Actualizar estado"
+    },
+    "machineCredentials": {
+      "title": "Credenciales de aprovisionamiento automático",
+      "description": "Permita que herramientas de confianza gestionen buzones individuales autorizados explícitamente. Sin acceso al contenido del correo ni a cuentas personales.",
+      "enabled": "API de máquina habilitada",
+      "disabled": "API de máquina deshabilitada",
+      "enable": "Habilitar con nueva confirmación",
+      "disable": "Deshabilitar y revocar todas las credenciales",
+      "grantsNotice": "Seleccione destinatarios exactos para nuevas asignaciones y asignaciones existentes concretas. No se concede acceso a otras asignaciones de esos usuarios.",
+      "none": "Ningún proveedor seleccionado",
+      "existingAssignments": "Permisos de asignaciones existentes",
+      "clients": "Clientes de aprovisionamiento",
+      "recipientGrants": "Permisos de destinatarios",
+      "replace": "Reemplazar credencial con nueva confirmación",
+      "revokeClient": "Revocar credenciales del cliente",
+      "revokeNotice": "¿Revocar todas las credenciales de este cliente? Se conservan las asignaciones de buzones y su correo en caché. Este cliente no se puede volver a habilitar."
     }
   },
   "blockList": {

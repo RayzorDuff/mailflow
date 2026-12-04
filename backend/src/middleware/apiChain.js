@@ -1,3 +1,4 @@
+import { mountAdminMachineApi } from './adminMachineAuth.js';
 import { apiTokenAuth } from './apiTokenAuth.js';
 import { apiTokenGuards } from './apiTokenGuards.js';
 import { mountBodyParsers } from './bodyParsers.js';
@@ -13,6 +14,7 @@ import { applySessionLifetime } from '../services/sessionLifetime.js';
 // and before express-session, which skips any request that already carries req.session. Their
 // post-parse guards come last, once the body is in.
 export function mountApiAuth(app, sessionMiddleware) {
+  mountAdminMachineApi(app);
   app.use('/api', apiTokenAuth);
   // Body parsers live in bodyParsers.js. The larger limits are for signed-in requests only, so
   // those paths load the session there first.

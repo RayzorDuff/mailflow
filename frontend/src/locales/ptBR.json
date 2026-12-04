@@ -2153,6 +2153,22 @@
       "synced": "Correio sincronizado",
       "connecting": "Aguardando conexão com a caixa",
       "refresh": "Atualizar status"
+    },
+    "machineCredentials": {
+      "title": "Credenciais de provisionamento automático",
+      "description": "Permita que ferramentas confiáveis gerenciem caixas individuais explicitamente autorizadas. Sem acesso ao conteúdo de mensagens ou a contas pessoais.",
+      "enabled": "API de máquina ativada",
+      "disabled": "API de máquina desativada",
+      "enable": "Ativar com nova confirmação",
+      "disable": "Desativar e revogar todas as credenciais",
+      "grantsNotice": "Selecione destinatários exatos para novas atribuições e atribuições existentes específicas. Nenhum acesso é concedido a outras atribuições desses usuários.",
+      "none": "Nenhum provedor selecionado",
+      "existingAssignments": "Permissões de atribuições existentes",
+      "clients": "Clientes de provisionamento",
+      "recipientGrants": "Permissões de destinatários",
+      "replace": "Substituir credencial com nova confirmação",
+      "revokeClient": "Revogar credenciais do cliente",
+      "revokeNotice": "Revogar todas as credenciais deste cliente? As atribuições de caixas e suas mensagens em cache são preservadas. Este cliente não poderá ser reativado."
     }
   },
   "blockList": {

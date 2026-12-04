@@ -2153,6 +2153,22 @@
       "synced": "Courrier synchronisé",
       "connecting": "En attente de connexion à la boîte",
       "refresh": "Actualiser l’état"
+    },
+    "machineCredentials": {
+      "title": "Identifiants de provisionnement automatisé",
+      "description": "Autorisez des outils de confiance à gérer des boîtes individuelles explicitement attribuées. Aucun accès au contenu des messages ni aux comptes personnels.",
+      "enabled": "API machine activée",
+      "disabled": "API machine désactivée",
+      "enable": "Activer avec une nouvelle confirmation",
+      "disable": "Désactiver et révoquer tous les identifiants",
+      "grantsNotice": "Sélectionnez les destinataires exacts des nouvelles attributions et les attributions existantes précises. Aucun accès aux autres attributions de ces utilisateurs n’est accordé.",
+      "none": "Aucun fournisseur sélectionné",
+      "existingAssignments": "Droits sur les attributions existantes",
+      "clients": "Clients de provisionnement",
+      "recipientGrants": "Droits sur les destinataires",
+      "replace": "Remplacer l’identifiant avec une nouvelle confirmation",
+      "revokeClient": "Révoquer les identifiants du client",
+      "revokeNotice": "Révoquer tous les identifiants de ce client ? Les attributions de boîtes et leur courrier en cache sont conservés. Ce client ne pourra pas être réactivé."
     }
   },
   "blockList": {

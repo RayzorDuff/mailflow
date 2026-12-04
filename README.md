@@ -773,3 +773,5 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please don't open a p
 ## Managed mailboxes
 
 For administrator-prepared individual IMAP/SMTP accounts, see [Managed mailboxes](docs/managed-mailboxes.md).
+
+See [administrative machine provisioning](docs/admin-machine-provisioning.md) for optional scoped external mailbox lifecycle access.

@@ -2153,6 +2153,22 @@
       "synced": "E-Mails synchronisiert",
       "connecting": "Wartet auf Postfachverbindung",
       "refresh": "Status aktualisieren"
+    },
+    "machineCredentials": {
+      "title": "Zugangsdaten für automatisierte Bereitstellung",
+      "description": "Erlauben Sie vertrauenswürdigen Werkzeugen die Verwaltung ausdrücklich freigegebener einzelner Postfächer. Kein Zugriff auf Nachrichteninhalte oder persönliche Konten.",
+      "enabled": "Maschinen-API aktiviert",
+      "disabled": "Maschinen-API deaktiviert",
+      "enable": "Mit erneuter Bestätigung aktivieren",
+      "disable": "Deaktivieren und alle Zugangsdaten widerrufen",
+      "grantsNotice": "Wählen Sie genaue Empfänger neuer Zuweisungen und bestimmte bestehende Zuweisungen. Andere Zuweisungen dieser Benutzer werden nicht freigegeben.",
+      "none": "Kein Anbieter ausgewählt",
+      "existingAssignments": "Berechtigungen für bestehende Zuweisungen",
+      "clients": "Bereitstellungsclients",
+      "recipientGrants": "Empfängerberechtigungen",
+      "replace": "Zugangsdaten mit erneuter Bestätigung ersetzen",
+      "revokeClient": "Client-Zugangsdaten widerrufen",
+      "revokeNotice": "Alle Zugangsdaten dieses Clients widerrufen? Postfachzuweisungen und zwischengespeicherte Nachrichten bleiben erhalten. Dieser Client kann nicht erneut aktiviert werden."
     }
   },
   "blockList": {

@@ -38,9 +38,9 @@ export default function ManagedMailboxesPanel({ requestConfirmation }) {
   }, [reload]);
   const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
   const refresh = async () => { const data = await api.admin.managedMailboxes.list(); if (!Array.isArray(data)) throw new Error('Invalid managed mailbox response'); setRows(data); };
-  const run = async operation => {
+  const run = async (operation, rethrow = false) => {
     setBusy(true); setError('');
-    try { await operation(); await refresh(); } catch (err) { setError(err.message); }
+    try { await operation(); await refresh(); } catch (err) { setError(err.message); if (rethrow) throw err; }
     finally { setBusy(false); }
   };
   const save = async event => {
@@ -57,7 +57,7 @@ export default function ManagedMailboxesPanel({ requestConfirmation }) {
   const options = target.kind === 'userId' ? recipients.users : target.kind === 'inviteId' ? recipients.invites.filter(i => !i.used_at && new Date(i.expires_at) > new Date()) : recipients.providers.filter(p => p.enabled);
   const remove = (row, destroy) => requestConfirmation({
     title: text(destroy ? 'remove' : 'revoke'), message: text('removalNotice'), confirmLabel: text(destroy ? 'remove' : 'revoke'),
-    onConfirm: () => run(() => destroy ? api.admin.managedMailboxes.remove(row.id) : api.admin.managedMailboxes.revoke(row.id)),
+    onConfirm: () => run(() => destroy ? api.admin.managedMailboxes.remove(row.id) : api.admin.managedMailboxes.revoke(row.id), true),
   });
   return <section aria-label={text('title')}>
     <h3>{text('title')}</h3>

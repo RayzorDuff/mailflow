@@ -103,4 +103,13 @@ describe('Administrator-managed mailboxes',()=>{
   api.admin.managedMailboxes.list=async()=>{throw new Error('Temporary failure');};await render();assert.ok(document.querySelector('[role=alert]'));
   api.admin.managedMailboxes.list=async()=>[];await click(button('common.retry'));assert.equal(document.querySelector('[role=alert]'),null);
  });
+ test('a failed destructive operation rejects confirmation and leaves the assignment visible',async()=>{
+  rows=[{id:'assignment',name:'Team',email_address:connection.email_address,state:'active',status:'attached',connection,user_id:targetId}];
+  api.admin.managedMailboxes.revoke=async()=>{throw new Error('Temporary failure');};
+  await render();await click(button('admin.managedMailboxes.revoke'));
+  await React.act(async()=>assert.rejects(()=>confirmed.onConfirm(),/Temporary failure/));
+  assert.ok(document.querySelector('[role=alert]').textContent.includes('Temporary failure'));
+  assert.ok(document.body.textContent.includes(connection.email_address));
+ });
+
 });

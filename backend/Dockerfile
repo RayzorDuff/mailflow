@@ -11,6 +11,14 @@ RUN npm ci --omit=dev --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = arm64 ] 
 
 FROM ${NODE_BASE} AS runtime
 
+# Runtime uses the built application dependencies. Remove npm and Yarn so their
+# bundled development dependency trees cannot be invoked in the service.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn* && \
+    rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+          /usr/local/bin/yarn /usr/local/bin/yarnpkg && \
+    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' \
+        'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
+
 WORKDIR /app
 
 ARG BUILD_SHA

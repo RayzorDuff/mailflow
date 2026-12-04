@@ -28,7 +28,9 @@ RUN npm run build
 FROM ${FRONTEND_BASE}
 
 # openssl makes the self-signed certificate on first start (caddy/start.sh).
-RUN apk add --no-cache openssl && mkdir -p /etc/mailflow/certs
+RUN apk add --no-cache openssl 'busybox>=1.37.0-r32' \
+      'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' && \
+    mkdir -p /etc/mailflow/certs
 
 COPY --from=builder /app/dist /srv
 COPY frontend/caddy/Caddyfile frontend/caddy/sites-*.caddy /etc/caddy/

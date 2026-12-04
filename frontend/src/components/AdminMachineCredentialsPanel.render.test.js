@@ -98,6 +98,12 @@ describe('Machine credential administration',()=>{
   await React.act(async()=>document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
   await React.act(async()=>useStore.setState({isLocked:true}));await React.act(async()=>resolve({token:'mfam_late-secret'}));assert.equal(document.querySelector('code'),null);
  });
+ test('does not reveal an in-flight secret after locking and unlocking again',async()=>{
+  data.enabled=true;let resolve;api.post=()=>new Promise(r=>{resolve=r;});await render();
+  await React.act(async()=>document.querySelector('form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
+  await React.act(async()=>useStore.setState({isLocked:true}));await React.act(async()=>useStore.setState({isLocked:false}));
+  await React.act(async()=>resolve({token:'mfam_before-lock-secret'}));assert.equal(document.querySelector('code'),null);
+ });
  test('replacement requires fresh proof and keeps a client identity',async()=>{
   data.enabled=true;data.clients=[{id:'client',name:'Provisioner',scopes:[],targets:[],assignmentIds:[],credentials:[]}];await render();
   await change(document.querySelector('input[type=password]'),'fresh');await click(button('admin.machineCredentials.replace'));

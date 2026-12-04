@@ -21,4 +21,30 @@ Reuse PR #2 managed mailbox services with explicit actor attribution and existin
 - Versioned minimal HTTP contract with synthetic examples; no provider-specific adapter in this contribution.
 - Full regression, lint/build and dependency audit on accepted candidate; separate compatibility checks with PR #1.
 
-This initial document is a design checkpoint, not runtime implementation or maintainer approval. Do not merge, deploy or submit upstream without separate operator approval. Keep PR #1 and #2 frozen.
+## Implemented model
+
+Migration 0083 adds named clients with immutable explicit scopes/recipient grants,
+hashed expiring credentials, single-client assignment grants and keyed retry receipts.
+The API uses a distinct `mfam_` bearer principal before body/session middleware and
+never constructs a browser or administrator session. Client-wide transaction locks
+serialize receipt lookup, authorization and managed mailbox changes; shared policy
+and issuer locks serialize disable/demotion. Credential replacement revokes old
+secrets atomically while retaining the client's grant/receipt namespace. An admin
+may explicitly transfer assignments from an irrevocably revoked client to a new one.
+
+The administrator interface extends Users. Fresh confirmation reuses existing
+password/TOTP/SSO confirmation and rechecks the current role, sign-in snapshot,
+provider/identity and policy at issuance. Service credentials remain independent
+after issuance; issuer password/MFA changes alone do not revoke them. Demotion,
+client revocation, API disable, expiry and deletion do. Native backup excludes all
+machine credentials and preserves clients/grants/receipts; external SQL-dump
+recovery must remove credentials before network activation.
+
+PR #2 services accept an optional transaction client in this contribution. Retry
+is restricted to its specific assignment; otherwise a machine operation could
+attach other pending assignments for that same user. Normal login attachment
+retains its existing all-eligible-assignment behavior. These changes occur only
+on PR #3; frozen PR #2 is unchanged.
+
+See [operator and HTTP contract](../admin-machine-provisioning.md). This is runtime
+fork implementation with regression coverage, not maintainer approval. Do not merge, deploy or submit upstream without separate operator approval. Keep PR #1 and #2 frozen.

@@ -2152,7 +2152,13 @@
       "connectionFailed": "Connessione non riuscita; verifica credenziali o impostazioni di connessione",
       "synced": "Posta sincronizzata",
       "connecting": "In attesa della connessione alla casella",
-      "refresh": "Aggiorna stato"
+      "refresh": "Aggiorna stato",
+      "inventoryError": "Impossibile caricare lo stato delle caselle. Aggiorna di nuovo prima di modificarle.",
+      "providersError": "Impossibile caricare i provider di accesso. Riprova per ricaricare tutti i destinatari.",
+      "recipientsError": "Impossibile caricare utenti o inviti. Riprova per ricaricare i destinatari.",
+      "accessError": "Accesso negato. Sblocca la sessione o accedi come amministratore, poi aggiorna.",
+      "mutationError": "Impossibile confermare la modifica. Aggiorna lo stato prima di riprovare.",
+      "mutationSaved": "Modifica salvata. Aggiorna lo stato prima di altre modifiche."
     }
   },
   "blockList": {

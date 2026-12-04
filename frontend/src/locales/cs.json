@@ -2356,7 +2356,13 @@
       "connectionFailed": "Připojení selhalo; zkontrolujte přihlašovací údaje nebo nastavení",
       "synced": "Pošta synchronizována",
       "connecting": "Čeká na připojení schránky",
-      "refresh": "Obnovit stav"
+      "refresh": "Obnovit stav",
+      "inventoryError": "Stav schránek se nepodařilo načíst. Před změnami zkuste obnovení znovu.",
+      "providersError": "Poskytovatele přihlášení se nepodařilo načíst. Zkuste znovu načíst všechny příjemce.",
+      "recipientsError": "Uživatele nebo pozvánky se nepodařilo načíst. Zkuste znovu načíst příjemce.",
+      "accessError": "Přístup odmítnut. Odemkněte relaci nebo se přihlaste jako správce a obnovte stav.",
+      "mutationError": "Změnu se nepodařilo potvrdit. Před dalším pokusem obnovte stav.",
+      "mutationSaved": "Změna uložena. Před další změnou obnovte stav."
     }
   },
   "diagnostics": {

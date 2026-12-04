@@ -2,6 +2,50 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../utils/api.js';
 
+const labels = {
+  "title": "admin.managedMailboxes.title",
+  "description": "admin.managedMailboxes.description",
+  "recipient": "admin.managedMailboxes.recipient",
+  "targetType": "admin.managedMailboxes.targetType",
+  "existingUser": "admin.managedMailboxes.existingUser",
+  "invitation": "admin.managedMailboxes.invitation",
+  "federatedIdentity": "admin.managedMailboxes.federatedIdentity",
+  "chooseRecipient": "admin.managedMailboxes.chooseRecipient",
+  "subject": "admin.managedMailboxes.subject",
+  "prepare": "admin.managedMailboxes.prepare",
+  "edit": "admin.managedMailboxes.edit",
+  "retry": "admin.managedMailboxes.retry",
+  "revoke": "admin.managedMailboxes.revoke",
+  "remove": "admin.managedMailboxes.remove",
+  "removalNotice": "admin.managedMailboxes.removalNotice",
+  "empty": "admin.managedMailboxes.empty",
+  "pending": "admin.managedMailboxes.pending",
+  "attached": "admin.managedMailboxes.attached",
+  "blocked": "admin.managedMailboxes.blocked",
+  "revoked": "admin.managedMailboxes.revoked",
+  "conflict": "admin.managedMailboxes.conflict",
+  "configurationError": "admin.managedMailboxes.configurationError",
+  "keepCredentials": "admin.managedMailboxes.keepCredentials",
+  "userNotice": "admin.managedMailboxes.userNotice",
+  "managed": "admin.managedMailboxes.managed",
+  "name": "admin.managedMailboxes.name",
+  "email_address": "admin.managedMailboxes.email_address",
+  "imap_host": "admin.managedMailboxes.imap_host",
+  "imap_port": "admin.managedMailboxes.imap_port",
+  "smtp_host": "admin.managedMailboxes.smtp_host",
+  "smtp_port": "admin.managedMailboxes.smtp_port",
+  "smtp_tls": "admin.managedMailboxes.smtp_tls",
+  "auth_user": "admin.managedMailboxes.auth_user",
+  "auth_pass": "admin.managedMailboxes.auth_pass",
+  "smtp_auth_user": "admin.managedMailboxes.smtp_auth_user",
+  "smtp_auth_pass": "admin.managedMailboxes.smtp_auth_pass",
+  "paused": "admin.managedMailboxes.paused",
+  "connectionFailed": "admin.managedMailboxes.connectionFailed",
+  "synced": "admin.managedMailboxes.synced",
+  "connecting": "admin.managedMailboxes.connecting",
+  "refresh": "admin.managedMailboxes.refresh"
+};
+
 const EMPTY = { name: '', email_address: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 587, smtp_tls: 'STARTTLS', auth_user: '', auth_pass: '', smtp_auth_user: '', smtp_auth_pass: '' };
 const inputStyle = { width: '100%', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-secondary)', color: 'var(--text-primary)', boxSizing: 'border-box' };
 
@@ -17,7 +61,7 @@ async function recipientPages(fetchPage, key) {
 }
 export default function ManagedMailboxesPanel({ requestConfirmation }) {
   const { t } = useTranslation();
-  const text = key => t('admin.managedMailboxes.' + key);
+  const text = key => t(labels[key]);
   const [rows, setRows] = useState([]);
   const [recipients, setRecipients] = useState({ users: [], invites: [], providers: [] });
   const [target, setTarget] = useState({ kind: 'userId', id: '', subject: '' });

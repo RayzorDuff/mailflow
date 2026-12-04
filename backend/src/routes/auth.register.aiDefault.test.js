@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 // A new account takes the admin's "Allow AI for new users" setting (#644), which is on until it
 // is turned off.
+vi.mock('../services/managedMailboxes.js', () => ({ attachManagedMailboxes: vi.fn(async () => {}), hasManagedMailboxTarget: vi.fn(async () => false) }));
 vi.mock('../services/db.js', () => ({ query: vi.fn(), pool: { connect: vi.fn() } }));
 vi.mock('../index.js', () => ({ imapManager: { connectAllForUser: vi.fn() } }));
 vi.mock('../services/encryption.js', () => ({ decrypt: value => value, encrypt: value => value }));

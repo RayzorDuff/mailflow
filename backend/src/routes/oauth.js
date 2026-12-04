@@ -232,7 +232,7 @@ async function processMicrosoftTokens(userId, tokens, { tenantId, clientId, publ
     const existing = repairAccountId
       ? await findOwnedAccount(userId, repairAccountId, { columns: 'id, imap_host, oauth_provider, email_address', client })
       : (await client.query(
-        'SELECT id, imap_host, oauth_provider FROM email_accounts WHERE user_id = $1 AND email_address = $2',
+        'SELECT id, imap_host, oauth_provider, managed_mailbox_id FROM email_accounts WHERE user_id = $1 AND email_address = $2',
         [userId, email])).rows[0];
     if (repairAccountId) {
       if (!existing) throw Object.assign(new Error('Account not found'), { publicMessage: 'Account not found' });
@@ -241,6 +241,7 @@ async function processMicrosoftTokens(userId, tokens, { tenantId, clientId, publ
       }
     }
 
+    if (existing?.managed_mailbox_id) throw new Error('Mailbox authentication is managed by an administrator');
     let accountId;
     if (existing) {
       // A Microsoft account can use any address as its sign-in name, a Gmail one included.
@@ -713,7 +714,7 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
     // Same repair rule as Microsoft: update the named account, and only for its own address.
     const existing = repairAccountId
       ? await findOwnedAccount(userId, repairAccountId, { columns: 'id, email_address', client })
-      : (await client.query('SELECT id FROM email_accounts WHERE user_id = $1 AND email_address = $2', [userId, email])).rows[0];
+      : (await client.query('SELECT id, managed_mailbox_id FROM email_accounts WHERE user_id = $1 AND email_address = $2', [userId, email])).rows[0];
     if (repairAccountId) {
       if (!existing) throw new Error('Account not found');
       if (existing.email_address.trim().toLowerCase() !== email.trim().toLowerCase()) {
@@ -721,6 +722,7 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
       }
     }
 
+    if (existing?.managed_mailbox_id) throw new Error('Mailbox authentication is managed by an administrator');
     let accountId;
     if (existing) {
       accountId = existing.id;

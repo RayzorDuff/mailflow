@@ -1,3 +1,4 @@
+import { attachManagedMailboxes, hasManagedMailboxTarget } from '../services/managedMailboxes.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -153,9 +154,17 @@ router.post('/register', authLimiter, async (req, res) => {
 
     // Regenerate session ID to prevent session fixation before elevating privileges
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
+    if (await hasManagedMailboxTarget(newUser.id)) {
+      const factors = (await query('SELECT totp_enabled,recovery_email FROM users WHERE id=$1', [newUser.id])).rows[0];
+      const second = await beginSecondFactor(req, { ...newUser, ...factors });
+      if (second.step === 'totp') return res.json({ requiresTOTP: true, deviceTrustAvailable: second.deviceTrustAvailable });
+      if (second.step === 'email') return res.json({ requiresEmailOTP: true, emailHint: second.emailHint, deviceTrustAvailable: second.deviceTrustAvailable, ...(second.sendFailed ? { emailSendFailed: true } : {}) });
+      if (second.step === 'enroll') return res.json({ requiresMFAEnrollment: true });
+    }
     req.session.userId = newUser.id;
     req.session.username = newUser.username;
     req.session.isAdmin = newUser.is_admin;
+    await attachManagedMailboxes(newUser.id);
     imapManager.connectAllForUser(newUser.id);
     res.json({ user: { id: newUser.id, username: newUser.username, displayName: null, avatar: null, isAdmin: newUser.is_admin, totpEnabled: false } });
   } catch (err) {
@@ -225,7 +234,8 @@ router.post('/login', authLimiter, async (req, res) => {
     req.session.isAdmin = user.is_admin;
 
     // Start IMAP connections for this user
-    imapManager.connectAllForUser(user.id);
+    await attachManagedMailboxes(user.id);
+  imapManager.connectAllForUser(user.id);
 
     logAuthEvent('login_success', { username: user.username, userId: user.id, ip: req.ip, success: true });
     res.locals.resetRateLimit?.();
@@ -304,6 +314,7 @@ router.post('/2fa/challenge', authLimiter, async (req, res) => {
     try { await createTrustedDevice(user.id, req, res); } catch (err) { console.error('createTrustedDevice failed:', err.message); }
   }
 
+  await attachManagedMailboxes(user.id);
   imapManager.connectAllForUser(user.id);
   logAuthEvent('totp_success', { username: user.username, userId: user.id, ip: req.ip, success: true });
   res.locals.resetRateLimit?.();
@@ -391,6 +402,7 @@ router.post('/2fa/verify-email-otp', authLimiter, async (req, res) => {
     try { await createTrustedDevice(user.id, req, res); } catch (err) { console.error('createTrustedDevice failed:', err.message); }
   }
 
+  await attachManagedMailboxes(user.id);
   imapManager.connectAllForUser(user.id);
   logAuthEvent('totp_success', { username: user.username, userId: user.id, ip: req.ip, success: true });
   res.locals.resetRateLimit?.();
@@ -462,6 +474,7 @@ router.post('/2fa/enrollment/enable', authLimiter, async (req, res) => {
 
   await completePendingLogin(req, user);
 
+  await attachManagedMailboxes(user.id);
   imapManager.connectAllForUser(user.id);
   logAuthEvent('totp_success', { username: user.username, userId: user.id, ip: req.ip, success: true });
   res.locals.resetRateLimit?.();

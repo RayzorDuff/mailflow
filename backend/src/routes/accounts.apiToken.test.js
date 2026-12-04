@@ -16,6 +16,7 @@ import { pluginRegistry } from '../plugins/registry.js';
 import accountRoutes, { SAFE_FIELDS } from './accounts.js';
 
 const ACCOUNT = {
+  managed_mailbox_id: null,
   id: '11111111-1111-4111-8111-111111111111', name: 'Work', sender_name: 'Maria Silva', email_address: 'maria@example.com',
   color: '#7c6af7', icon: null, protocol: 'imap', imap_host: 'imap.example.com', imap_port: 993, imap_tls: true,
   imap_skip_tls_verify: false, smtp_host: 'smtp.example.com', smtp_port: 587, smtp_tls: 'STARTTLS', auth_user: 'maria',

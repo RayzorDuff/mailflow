@@ -1,3 +1,4 @@
+import { MANAGED_CONNECTION_FIELDS } from '../services/managedMailboxes.js';
 import { publicFolderCounts } from '../services/folderStatus.js';
 import { Router } from 'express';
 import { query } from '../services/db.js';
@@ -36,7 +37,7 @@ router.param('aliasId', uuidParam('aliasId'));
 
 // Fields safe to return to the client, and the GET list's columns. Excludes credentials and tokens.
 export const SAFE_FIELDS = [
-  'id', 'name', 'sender_name', 'email_address', 'color', 'icon', 'protocol',
+  'managed_mailbox_id', 'id', 'name', 'sender_name', 'email_address', 'color', 'icon', 'protocol',
   'imap_host', 'imap_port', 'imap_tls', 'imap_skip_tls_verify',
   'smtp_host', 'smtp_port', 'smtp_tls',
   'auth_user', 'smtp_auth_user', 'oauth_provider', 'oauth_public_client', 'enabled',
@@ -185,8 +186,9 @@ router.put('/:id', async (req, res) => {
   const updates = { ...req.body };
 
   // Verify ownership.
-  const owned = await findOwnedAccount(req.session.userId, id, { columns: 'id, oauth_provider' });
+  const owned = await findOwnedAccount(req.session.userId, id, { columns: 'id, oauth_provider, managed_mailbox_id' });
   if (!owned) return res.status(404).json({ error: 'Account not found' });
+  if (owned.managed_mailbox_id) for (const field of MANAGED_CONNECTION_FIELDS) delete updates[field];
   if (owned.oauth_provider) {
     for (const field of OAUTH_OWNED_FIELDS) delete updates[field];
     // An empty mailbox is not a login: ignored, the stored one stays.
@@ -369,7 +371,9 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    if (!(await findOwnedAccount(req.session.userId, id, { columns: 'id' }))) return res.status(404).json({ error: 'Account not found' });
+    const account = await findOwnedAccount(req.session.userId, id, { columns: 'id, managed_mailbox_id' });
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+    if (account.managed_mailbox_id) return res.status(403).json({ error: 'This mailbox is managed by an administrator' });
 
     // Delete from DB first (cascades to messages and folders immediately).
     // Disconnect IMAP afterward — fire-and-forget so a slow server logout

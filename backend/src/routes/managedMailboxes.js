@@ -30,9 +30,11 @@ router.post('/', async (req, res) => {
 });
 router.put('/:id', async (req, res) => {
   try {
-    await restart(req, await rotateManagedMailbox(req.params.id, req.body?.configuration));
+    await rotateManagedMailbox(req.params.id, req.body?.configuration);
     await retryManagedMailbox(req.params.id);
-    audit(req, 'updated'); res.json((await listManagedMailboxes()).find(m => m.id === req.params.id));
+    const row = (await listManagedMailboxes()).find(m => m.id === req.params.id);
+    await restart(req, row.account_id);
+    audit(req, 'updated'); res.json(row);
   } catch (err) { failure(res, err); }
 });
 router.post('/:id/retry', async (req, res) => {

@@ -120,6 +120,14 @@ describe.skipIf(!ADMIN_URL)('Managed individual mailboxes on PostgreSQL',()=>{
   const omitted={...config};delete omitted.auth_pass;delete omitted.smtp_auth_pass;await rotateManagedMailbox(id,omitted);
   expect(decrypt((await accounts())[0].auth_pass)).toBe('rotated-password');
  });
+ it('connects a newly attached mailbox after an administrator corrects blocked configuration',async()=>{
+  const id=await prepare({userId:owner});
+  await h.pool.query(`UPDATE managed_mailboxes SET configuration=jsonb_set(configuration,'{imap_host}','"127.0.0.1"') WHERE id=$1`,[id]);
+  await attachManagedMailboxes(owner);expect(await accounts()).toHaveLength(0);expect((await listManagedMailboxes())[0].status).toBe('blocked');
+  const result=await request('/managed/'+id,actor,'PUT',{configuration:{...config,auth_pass:'corrected-password'}});
+  expect(result.status).toBe(200);const [account]=await accounts();expect(account.managed_mailbox_id).toBe(id);
+  expect(h.engine.connectAccount).toHaveBeenCalledTimes(1);expect(h.engine.connectAccount.mock.calls[0][0].id).toBe(account.id);
+ });
  it('enforces managed restrictions on user edits/deletion and cross-user reads',async()=>{
   await prepare({userId:owner});await attachManagedMailboxes(owner);const [a]=await accounts();
   expect((await request('/accounts/'+a.id,other,'PUT',{name:'Stolen'})).status).toBe(404);

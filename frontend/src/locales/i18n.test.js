@@ -115,6 +115,12 @@ const dir = dirname(fileURLToPath(import.meta.url));
 // Two locales sharing a value is only allowed if both appear in the same group.
 // Any unlisted pair will still fail.
 const SAME_VALUE_ALLOWED = {
+  // These technical labels and Romance-language words have identical translations.
+  'admin.managedMailboxes.imap_host': [['es', 'ptBR']],
+  'admin.managedMailboxes.smtp_host': [['es', 'ptBR']],
+  'admin.managedMailboxes.imap_port': [['cs', 'fr', 'pl'], ['it', 'ptBR']],
+  'admin.managedMailboxes.smtp_port': [['cs', 'fr', 'pl'], ['it', 'ptBR']],
+  'admin.managedMailboxes.recipient': [['es', 'it']],
   // Spanish and Portuguese share the word.
   'admin.ai.headerValue': [['es', 'ptBR']],
   'admin.ai.headerValueFor': [['es', 'ptBR']],
@@ -732,6 +738,8 @@ const I18N_ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
 // Plain strings that are intentionally NOT translated (technical terms,
 // brand names, format placeholders). Add with a comment explaining why.
 const HARDCODED_OK = new Set([
+  // Standard TLS protocol names are identical in every supported language.
+  'STARTTLS', 'SSL/TLS',
   // CSS/DOM placeholder for a variable-name input field — not a sentence
   'value',
   // Tooltip label for a rich-text editor colour input — purely visual affordance,

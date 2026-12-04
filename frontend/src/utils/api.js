@@ -289,6 +289,14 @@ export const api = {
 
   // Admin
   admin: {
+    managedMailboxes: {
+      list: () => request('GET', '/admin/managed-mailboxes'),
+      create: (target, configuration) => request('POST', '/admin/managed-mailboxes', { target, configuration }),
+      update: (id, configuration) => request('PUT', `/admin/managed-mailboxes/${id}`, { configuration }),
+      retry: id => request('POST', `/admin/managed-mailboxes/${id}/retry`, {}),
+      revoke: id => request('POST', `/admin/managed-mailboxes/${id}/revoke`, { deleteCachedMail: true }),
+      remove: id => request('DELETE', `/admin/managed-mailboxes/${id}`, { deleteCachedMail: true }),
+    },
     getUsers: (params) => request('GET', '/admin/users' + (params ? '?' + new URLSearchParams(params) : '')),
     updateUser: (id, data) => request('PATCH', `/admin/users/${id}`, data),
     deleteUser: (id) => request('DELETE', `/admin/users/${id}`),

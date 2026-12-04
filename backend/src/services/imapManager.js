@@ -3461,6 +3461,12 @@ export class ImapManager {
       // release the in-progress lock and be recorded like any other failed connect. Before it
       // was, it left the account "connecting" until a restart: the health check skipped it,
       // Sync now said "Already connecting", and the user saw no error.
+      if (account.managed_mailbox_id) {
+        const current = (await query('SELECT * FROM email_accounts WHERE id=$1 AND user_id=$2 AND managed_mailbox_id=$3 AND enabled=true',
+          [account.id, account.user_id, account.managed_mailbox_id])).rows[0];
+        if (!current || superseded()) return false;
+        account = current;
+      }
       // Refresh OAuth token if needed before connecting
       account = await ensureFreshToken(account);
       const { resolved, policy } = await resolveAccountHost(account);

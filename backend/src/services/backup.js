@@ -32,6 +32,7 @@ export const SETUP_TABLES = [
   'inbox_rules',
   'integration_config',
   'invites',
+  'managed_mailboxes',
   'message_tags',
   'notification_webhooks',
   'oidc_providers',

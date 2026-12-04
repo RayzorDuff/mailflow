@@ -7,6 +7,10 @@ export default function AccountErrorCallout({ account, isAdmin, onRetry, onSignI
   const { t } = useTranslation();
   const info = describeAccountError(account);
   if (!info) return null;
+  if (account.managed_mailbox_id) return <div role="alert" data-error-kind="managed" style={{ padding: 12 }}>
+    <p>{t('admin.managedMailboxes.userNotice')}</p>
+    <button type="button" onClick={onRetry}>{t('accountErrors.action.retry')}</button>
+  </div>;
 
   const body = info.bodyKey ? t(info.bodyKey, { email: account.email_address })
     : t(isAdmin ? info.adminBodyKey : info.userBodyKey);

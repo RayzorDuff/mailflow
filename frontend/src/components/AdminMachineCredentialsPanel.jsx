@@ -17,9 +17,9 @@ export default function AdminMachineCredentialsPanel({requestConfirmation}) {
   const [name,setName]=useState(''),[scopes,setScopes]=useState([]),[users,setUsers]=useState([]),[invites,setInvites]=useState([]),[assignments,setAssignments]=useState([]);
   const [provider,setProvider]=useState(''),[subject,setSubject]=useState(''),[days,setDays]=useState(30);
   const [password,setPassword]=useState(''),[totpCode,setTotp]=useState(''),[secret,setSecret]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(true);
-  const alive=useRef(true);
+  const alive=useRef(true),generation=useRef(0);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
-  useEffect(()=>{setSecret('');setPassword('');setTotp('');},[locked,userId]);
+  useEffect(()=>{generation.current++;setSecret('');setPassword('');setTotp('');},[locked,userId]);
   const load=async()=>{
     const [next,userList,inviteList,providers,mailboxes]=await Promise.all([api.get('/admin/machine-credentials'),pages(api.admin.getUsers,'users'),pages(api.admin.getInvites,'invites'),api.admin.oidc.getProviders(),api.admin.managedMailboxes.list()]);
     if(alive.current){setData(next);setOptions({users:userList,invites:inviteList.filter(i=>!i.used_at&&new Date(i.expires_at)>new Date()),providers:providers.filter(p=>p.enabled),assignments:mailboxes});}
@@ -27,8 +27,9 @@ export default function AdminMachineCredentialsPanel({requestConfirmation}) {
   useEffect(()=>{load().catch(e=>setError(e.message)).finally(()=>setBusy(false));},[]);
   const proof=()=>({password,totpCode});
   const run=async(operation,rethrow=false)=>{
+    const started=generation.current;
     setBusy(true);setError('');setSecret('');
-    try {const result=await operation();if(alive.current&&result?.token&&!useStore.getState().isLocked&&useStore.getState().user?.id===userId)setSecret(result.token);await load();}
+    try {const result=await operation();if(alive.current&&started===generation.current&&result?.token&&!useStore.getState().isLocked&&useStore.getState().user?.id===userId)setSecret(result.token);await load();}
     catch(e){if(alive.current)setError(e.message);if(rethrow)throw e;}
     finally{if(alive.current){setPassword('');setTotp('');setBusy(false);}}
   };

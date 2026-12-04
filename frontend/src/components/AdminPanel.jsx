@@ -1,3 +1,4 @@
+import AdminMachineCredentialsPanel from './AdminMachineCredentialsPanel.jsx';
 import ManagedMailboxesPanel from './ManagedMailboxesPanel.jsx';
 import { useCallback, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -4798,6 +4799,7 @@ function UsersTab() {
     <SubTabs scrollable tabs={[
       { id: 'users', label: t('admin.systemEmail.tabUsers'), content: <UsersAndInvitesPanel /> },
       { id: 'managed', label: t('admin.managedMailboxes.title'), content: <ManagedMailboxesPanel requestConfirmation={setConfirmation} /> },
+      { id: 'machine', label: t('admin.machineCredentials.title'), content: <AdminMachineCredentialsPanel requestConfirmation={setConfirmation} /> },
       { id: 'systememail', label: t('admin.systemEmail.tabEmail'), content: <SystemEmailSection /> },
     ]} />
     <ConfirmOverlay keyboard dialog={confirmation} onClose={() => setConfirmation(null)} />

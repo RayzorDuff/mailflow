@@ -6,6 +6,8 @@ import { isUuid } from '../utils/uuid.js';
 
 export const MANAGED_CONNECTION_FIELDS = ['email_address', 'protocol', 'auth_user', 'auth_pass', 'smtp_auth_user', 'smtp_auth_pass', 'imap_host', 'imap_port', 'imap_tls', 'imap_skip_tls_verify', 'smtp_host', 'smtp_port', 'smtp_tls', 'oauth_provider', 'oauth_access_token', 'oauth_refresh_token'];
 const CONFIG_FIELDS = ['name', 'email_address', 'imap_host', 'imap_port', 'smtp_host', 'smtp_port', 'smtp_tls', 'auth_user', 'auth_pass', 'smtp_auth_user', 'smtp_auth_pass'];
+const transaction = (client, fn) => client ? fn(client) : withTransaction(fn);
+const executor = client => client || { query };
 const MATCH_TARGET = `m.user_id = $1 OR m.invite_id IN (SELECT id FROM invites WHERE used_by = $1 AND used_at IS NOT NULL)
  OR EXISTS (SELECT 1 FROM user_identities ui JOIN oidc_providers op ON op.id = ui.provider_id
    WHERE ui.user_id = $1 AND ui.provider_id = m.provider_id AND ui.issuer = m.issuer AND ui.subject = m.subject
@@ -42,8 +44,8 @@ export async function validateManagedConfiguration(input, previous = null) {
   return config;
 }
 
-export async function listManagedMailboxes() {
-  return (await query(`SELECT m.id,m.user_id,m.invite_id,m.provider_id,m.issuer,m.subject,m.name,m.email_address,m.state,m.last_error,m.created_at,
+export async function listManagedMailboxes(client = null, onlyId = null) {
+  return (await executor(client).query(`SELECT m.id,m.user_id,m.invite_id,m.provider_id,m.issuer,m.subject,m.name,m.email_address,m.state,m.last_error,m.created_at,
     COALESCE(u.username,i.email,op.name) AS recipient_label,
     (m.configuration - 'auth_pass' - 'smtp_auth_pass') AS connection,
     a.id AS account_id,a.enabled,a.last_sync,a.sync_error_code,
@@ -53,15 +55,15 @@ export async function listManagedMailboxes() {
       WHEN a.id IS NOT NULL THEN 'attached' ELSE 'pending' END AS status
     FROM managed_mailboxes m LEFT JOIN email_accounts a ON a.managed_mailbox_id=m.id
     LEFT JOIN users u ON u.id=m.user_id LEFT JOIN invites i ON i.id=m.invite_id LEFT JOIN oidc_providers op ON op.id=m.provider_id
-    ORDER BY m.created_at DESC`)).rows;
+    ${onlyId ? 'WHERE m.id=$1' : ''} ORDER BY m.created_at DESC`, onlyId ? [onlyId] : undefined)).rows;
 }
 
-export async function createManagedMailbox(actorId, target, configuration) {
+export async function createManagedMailbox(actorId, target, configuration, client = null) {
   const config = await validateManagedConfiguration(configuration);
   if (!target || typeof target !== 'object' || Array.isArray(target)) throw assignmentError('Choose one approved recipient');
   const kinds = ['userId', 'inviteId', 'providerId'].filter(k => target[k] != null);
   if (kinds.length !== 1 || !isUuid(target[kinds[0]])) throw assignmentError('Choose one approved recipient');
-  return withTransaction(async db => {
+  return transaction(client, async db => {
     let issuer = null;
     if (target.userId) {
       if (!(await db.query('SELECT id FROM users WHERE id=$1 FOR SHARE', [target.userId])).rows.length) throw assignmentError('User not found', 404);
@@ -84,11 +86,11 @@ export async function hasManagedMailboxTarget(userId) {
 
 // Called only after normal successful authentication/MFA. One failure does not
 // fail login or overwrite an independently configured personal mailbox.
-export async function attachManagedMailboxes(userId) {
-  const candidates = (await query(`SELECT m.id FROM managed_mailboxes m WHERE m.state='active' AND m.last_error IS NULL AND (${MATCH_TARGET}) ORDER BY m.id`, [userId])).rows;
+export async function attachManagedMailboxes(userId, client = null, onlyId = null) {
+  const candidates = (await executor(client).query(`SELECT m.id FROM managed_mailboxes m WHERE m.state='active' AND m.last_error IS NULL AND (${MATCH_TARGET}) ${onlyId ? 'AND m.id=$2' : ''} ORDER BY m.id`, onlyId ? [userId, onlyId] : [userId])).rows;
   for (const candidate of candidates) {
     try {
-      await withTransaction(async db => {
+      await transaction(client, async db => {
         const m = (await db.query(`SELECT m.* FROM managed_mailboxes m WHERE m.id=$2 AND m.state='active' AND (${MATCH_TARGET}) FOR UPDATE OF m`, [userId, candidate.id])).rows[0];
         if (!m) return;
         if ((await db.query('SELECT id FROM email_accounts WHERE managed_mailbox_id=$1', [m.id])).rows.length) return;
@@ -111,21 +113,21 @@ export async function attachManagedMailboxes(userId) {
         }
       });
     } catch (err) {
-      await query("UPDATE managed_mailboxes SET last_error=$2,updated_at=now() WHERE id=$1 AND state='active'", [candidate.id, err.code === '23505' ? 'conflict' : err.status ? 'configuration' : 'attachment']);
+      await executor(client).query("UPDATE managed_mailboxes SET last_error=$2,updated_at=now() WHERE id=$1 AND state='active'", [candidate.id, err.code === '23505' ? 'conflict' : err.status ? 'configuration' : 'attachment']);
     }
   }
 }
 
-export async function retryManagedMailbox(id) {
-  const m = (await query("UPDATE managed_mailboxes SET last_error=NULL,updated_at=now() WHERE id=$1 AND state='active' RETURNING user_id,invite_id,provider_id,issuer,subject", [id])).rows[0];
+export async function retryManagedMailbox(id, client = null) {
+  const m = (await executor(client).query("UPDATE managed_mailboxes SET last_error=NULL,updated_at=now() WHERE id=$1 AND state='active' RETURNING user_id,invite_id,provider_id,issuer,subject", [id])).rows[0];
   if (!m) throw assignmentError('Active assignment not found', 404);
   const userId = m.user_id;
-  if (userId) await attachManagedMailboxes(userId);
+  if (userId) await attachManagedMailboxes(userId, client, id);
   return userId;
 }
 
-export async function rotateManagedMailbox(id, input) {
-  return withTransaction(async db => {
+export async function rotateManagedMailbox(id, input, client = null) {
+  return transaction(client, async db => {
     const m = (await db.query("SELECT * FROM managed_mailboxes WHERE id=$1 AND state='active' FOR UPDATE", [id])).rows[0];
     if (!m) throw assignmentError('Active assignment not found', 404);
     const config = await validateManagedConfiguration(input, m.configuration);
@@ -139,8 +141,8 @@ export async function rotateManagedMailbox(id, input) {
   });
 }
 
-export async function revokeManagedMailbox(id) {
-  return withTransaction(async db => {
+export async function revokeManagedMailbox(id, client = null) {
+  return transaction(client, async db => {
     const m = (await db.query('SELECT id FROM managed_mailboxes WHERE id=$1 FOR UPDATE', [id])).rows[0];
     if (!m) throw assignmentError('Assignment not found', 404);
     const accounts = (await db.query('DELETE FROM email_accounts WHERE managed_mailbox_id=$1 RETURNING id,user_id', [id])).rows;

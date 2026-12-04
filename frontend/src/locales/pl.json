@@ -2182,6 +2182,24 @@
       "accessError": "Odmowa dostępu. Odblokuj sesję lub zaloguj się jako administrator i odśwież.",
       "mutationError": "Nie udało się potwierdzić zmiany. Odśwież stan przed ponowną próbą.",
       "mutationSaved": "Zmiana zapisana. Odśwież stan przed kolejną zmianą."
+    },
+    "machineCredentials": {
+      "title": "Poświadczenia automatycznego udostępniania",
+      "description": "Zezwól zaufanym narzędziom zarządzać jawnie przydzielonymi indywidualnymi skrzynkami. Bez dostępu do treści poczty i kont osobistych.",
+      "enabled": "API maszynowe włączone",
+      "disabled": "API maszynowe wyłączone",
+      "enable": "Włącz po ponownym potwierdzeniu",
+      "disable": "Wyłącz i cofnij wszystkie poświadczenia",
+      "grantsNotice": "Wybierz dokładnych odbiorców nowych przypisań i konkretne istniejące przypisania. Inne przypisania tych użytkowników nie zostaną udostępnione.",
+      "none": "Nie wybrano dostawcy",
+      "existingAssignments": "Uprawnienia do istniejących przypisań",
+      "clients": "Klienci udostępniania",
+      "recipientGrants": "Uprawnienia do odbiorców",
+      "replace": "Zastąp poświadczenie po ponownym potwierdzeniu",
+      "revokeClient": "Cofnij poświadczenia klienta",
+      "revokeNotice": "Cofnąć wszystkie poświadczenia tego klienta? Przypisania skrzynek i poczta w pamięci podręcznej zostaną zachowane. Nie można ponownie włączyć tego klienta.",
+      "loadError": "Nie udało się wczytać klientów udostępniania. Odśwież przed zmianami.",
+      "disableNotice": "Wyłączyć API maszynowe i cofnąć wszystkie poświadczenia klientów? Przypisania skrzynek i pamięć podręczna poczty zostaną zachowane."
     }
   },
   "blockList": {

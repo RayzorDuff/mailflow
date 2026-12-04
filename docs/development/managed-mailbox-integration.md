@@ -18,10 +18,14 @@ them. Browser session cookies are not a machine-to-machine integration contract.
 External software should not scrape/copy cookies, write MailFlow tables directly
 or bypass normal admission/MFA by calling the internal authentication hook.
 
-A narrowly scoped administrative machine API is a separate proposed enhancement.
-It would need an explicit permission/lifetime/revocation/audit design within
-MailFlow's existing authentication architecture. That design is not a prerequisite
-for the individually assigned mailbox feature and is not implemented here.
+A narrowly scoped administrative machine API is implemented as a separate stacked
+contribution in fork PR #3; see [machine provisioning](../admin-machine-provisioning.md).
+The PR #2 baseline remains independent. That API uses its own bearer principal,
+explicit grants and retry receipts, rather than this session HTTP interface.
+
+The separate contribution
+provides an explicit permission/lifetime/revocation/audit design. It is not a
+prerequisite for the independently reviewable individual-mailbox feature.
 Provider account creation, organization-specific approval/offboarding workflows
 and reconciliation against an external directory remain responsibilities of the
 external system. No such adapter is included in this contribution.

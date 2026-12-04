@@ -2159,6 +2159,24 @@
       "accessError": "Acceso denegado. Desbloquee la sesión o acceda como administrador y actualice.",
       "mutationError": "No se pudo confirmar el cambio. Actualice el estado antes de volver a intentarlo.",
       "mutationSaved": "Cambio guardado. Actualice el estado antes de realizar otro cambio."
+    },
+    "machineCredentials": {
+      "title": "Credenciales de aprovisionamiento automático",
+      "description": "Permita que herramientas de confianza gestionen buzones individuales autorizados explícitamente. Sin acceso al contenido del correo ni a cuentas personales.",
+      "enabled": "API de máquina habilitada",
+      "disabled": "API de máquina deshabilitada",
+      "enable": "Habilitar con nueva confirmación",
+      "disable": "Deshabilitar y revocar todas las credenciales",
+      "grantsNotice": "Seleccione destinatarios exactos para nuevas asignaciones y asignaciones existentes concretas. No se concede acceso a otras asignaciones de esos usuarios.",
+      "none": "Ningún proveedor seleccionado",
+      "existingAssignments": "Permisos de asignaciones existentes",
+      "clients": "Clientes de aprovisionamiento",
+      "recipientGrants": "Permisos de destinatarios",
+      "replace": "Reemplazar credencial con nueva confirmación",
+      "revokeClient": "Revocar credenciales del cliente",
+      "revokeNotice": "¿Revocar todas las credenciales de este cliente? Se conservan las asignaciones de buzones y su correo en caché. Este cliente no se puede volver a habilitar.",
+      "loadError": "No se pudieron cargar los clientes de aprovisionamiento. Actualice antes de hacer cambios.",
+      "disableNotice": "¿Desactivar la API de máquina y revocar todas las credenciales de clientes? Se conservan los buzones asignados y el correo en caché."
     }
   },
   "blockList": {

@@ -2159,6 +2159,24 @@
       "accessError": "Accesso negato. Sblocca la sessione o accedi come amministratore, poi aggiorna.",
       "mutationError": "Impossibile confermare la modifica. Aggiorna lo stato prima di riprovare.",
       "mutationSaved": "Modifica salvata. Aggiorna lo stato prima di altre modifiche."
+    },
+    "machineCredentials": {
+      "title": "Credenziali di provisioning automatico",
+      "description": "Consenti a strumenti attendibili di gestire caselle individuali autorizzate esplicitamente. Nessun accesso al contenuto della posta o agli account personali.",
+      "enabled": "API macchina abilitata",
+      "disabled": "API macchina disabilitata",
+      "enable": "Abilita con nuova conferma",
+      "disable": "Disabilita e revoca tutte le credenziali",
+      "grantsNotice": "Seleziona destinatari esatti per nuove assegnazioni e assegnazioni esistenti specifiche. Nessun accesso alle altre assegnazioni di questi utenti.",
+      "none": "Nessun fornitore selezionato",
+      "existingAssignments": "Permessi sulle assegnazioni esistenti",
+      "clients": "Client di provisioning",
+      "recipientGrants": "Permessi sui destinatari",
+      "replace": "Sostituisci credenziale con nuova conferma",
+      "revokeClient": "Revoca credenziali del client",
+      "revokeNotice": "Revocare tutte le credenziali di questo client? Le assegnazioni delle caselle e la posta nella cache vengono mantenute. Il client non potrà essere riabilitato.",
+      "loadError": "Impossibile caricare i client di provisioning. Aggiorna prima di apportare modifiche.",
+      "disableNotice": "Disattivare l’API macchina e revocare tutte le credenziali dei client? Le assegnazioni e la posta in cache saranno conservate."
     }
   },
   "blockList": {

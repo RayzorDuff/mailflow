@@ -1,0 +1,240 @@
+{
+  "runtime": {
+    "node": "22.23.5",
+    "postgresql": "18.7",
+    "timezone": "UTC",
+    "frontend_runner": "node --import ./fixtures/unref-background-intervals.mjs --test --test-concurrency=4"
+  },
+  "candidates": [
+    {
+      "candidate": "mailflow-pr2",
+      "tested_runtime_revision": "e3242c85b32ba1bfefa1d0c96bf41add1aca91df",
+      "backend_tree": "538948cbbf6050f1f37a18f776eb58d87e8f8f7c",
+      "frontend_src_tree": "1cf1fc8e578f7689a7e6474950ec42e51b31832d",
+      "backend": {
+        "passed": 4935,
+        "skipped": 3,
+        "failed": 0,
+        "log_name": "pr2-backend-final.log",
+        "log_sha256": "6f345f541f903a7944c4bbc454746abcf2a3262c60719049ce6e993c5a4d0c38"
+      },
+      "frontend": {
+        "passed": 4895,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "log_name": "pr2-frontend-accepted.log",
+        "log_sha256": "aa26680f5c720ea9b281d533190f665ceaa61fb08aa4b280cda8e60f4ba1d06c"
+      }
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "tested_runtime_revision": "c60e2a7dd20031b5514d0b6d38fce9bb887a8ff8",
+      "backend_tree": "50b179bf01acfda6ac629b5ee1f503cc649a829b",
+      "frontend_src_tree": "5fb9b8c9aae717f7b0ca80da2bd1f9802acc4cf4",
+      "backend": {
+        "passed": 4974,
+        "skipped": 3,
+        "failed": 0,
+        "log_name": "pr3-backend-full.log",
+        "log_sha256": "d30adbffac4428ef939eeecbca372d52432c7d24e9025d2f1aa5a0da09a0d2ce"
+      },
+      "frontend": {
+        "passed": 4932,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "log_name": "pr3-frontend-accepted.log",
+        "log_sha256": "6539c5cdb4acc9d3c74d54dbe186e6da79f48c0ed449291ccdbc7129e515276f"
+      }
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "tested_runtime_revision": "b3eb863aec8e3a8adfc4ff9eb87252331d2f141d",
+      "backend_tree": "922b01bfc745272655248d6d343d00c923346a01",
+      "frontend_src_tree": "8350fb7b7b9701be0829d700edbea4059a136955",
+      "backend": {
+        "passed": 4973,
+        "skipped": 3,
+        "failed": 0,
+        "log_name": "two-backend-accepted.log",
+        "log_sha256": "a7bf18af076ebc34c75b3345a92331a015ab101dbf345e0b11eeaa08cbef03b9"
+      },
+      "frontend": {
+        "passed": 4901,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "log_name": "two-frontend-full.log",
+        "log_sha256": "271b2752b07b8c991e6de7033224136f218ad56095ba223fabe4d7e33a144b8f"
+      }
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "tested_runtime_revision": "ee325327d0df2c702fa9caa9719a009e675a2ecd",
+      "backend_tree": "44023b1b440b8c3fa387b73049514c8f2fdf2a92",
+      "frontend_src_tree": "ee61abaaa4e02ad91b947ebca440452c3660a6df",
+      "backend": {
+        "passed": 5012,
+        "skipped": 3,
+        "failed": 0,
+        "log_name": "three-backend-accepted.log",
+        "log_sha256": "e66862b364ae4199072c684e5bbce52805b86832a068920c5586f0c26a856216"
+      },
+      "frontend": {
+        "passed": 4938,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "log_name": "three-frontend-full.log",
+        "log_sha256": "9e5f9d54b4a5e9c790f08b67949fa8a2c9d239f80828a4c3d7a9be0c60bcb643"
+      }
+    }
+  ],
+  "checks": [
+    {
+      "candidate": "mailflow-pr2",
+      "check": "backend-lint",
+      "exit_code": 0,
+      "log_sha256": "bb128824947abc425ccd65aa91eb45f40f8b26949ac0104e1735714ee35a4884"
+    },
+    {
+      "candidate": "mailflow-pr2",
+      "check": "plugin-lint",
+      "exit_code": 0,
+      "log_sha256": "6738c2da619312acff0836cb0aacd3d3a3b37d0e6ff6be6c71205ef8d53e89d5"
+    },
+    {
+      "candidate": "mailflow-pr2",
+      "check": "frontend-lint",
+      "exit_code": 0,
+      "log_sha256": "fcd834079fee368853153cf44e481f361cbe739984858b05bc1ef46ebd211707"
+    },
+    {
+      "candidate": "mailflow-pr2",
+      "check": "build",
+      "exit_code": 0,
+      "log_sha256": "66edb63de6bc42d2c861d66f0a47a1878129809633590d8c7b408fdef14027be"
+    },
+    {
+      "candidate": "mailflow-pr2",
+      "check": "backend-audit",
+      "exit_code": 0,
+      "log_sha256": "55bed96c7184a7391736ba40d577a49e3bf2ca0927409de2e39d09be9da4a2dc"
+    },
+    {
+      "candidate": "mailflow-pr2",
+      "check": "frontend-audit",
+      "exit_code": 0,
+      "log_sha256": "4d375e319a793efb4d3926334d14b585f272361ab9aab85df4a1e185ec3b209b"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "backend-lint",
+      "exit_code": 0,
+      "log_sha256": "495d2c1e105c143d6268e433c3e2399a79464ba17c2f02f2160d37d05b83ed26"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "plugin-lint",
+      "exit_code": 0,
+      "log_sha256": "83ed52c5972d8fff6548d0f704aea6b43715eba22bd102e0ca5a467d2e9b6633"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "frontend-lint",
+      "exit_code": 0,
+      "log_sha256": "fbe02439e9d73c8e9e60e5cfa16ccecc27cc1d6d4e32d379958c6ebd79cba59b"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "build",
+      "exit_code": 0,
+      "log_sha256": "de8b3951cae33e239deb0aa72b526bb6b45c0a4bc1fb102f18c31ee5cab40bb4"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "backend-audit",
+      "exit_code": 0,
+      "log_sha256": "1a3f6d8c04de0c2415ff943e1504d4fe64c536c45115277fe05dba60a0558759"
+    },
+    {
+      "candidate": "mailflow-pr3",
+      "check": "frontend-audit",
+      "exit_code": 0,
+      "log_sha256": "b333de2687a312db4653a468b32a08c57c5c2c83f54106b403fc6bea5ecaf6c6"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "backend-lint",
+      "exit_code": 0,
+      "log_sha256": "6012157b1e27ad7fae66c7c7844bb3bf543ed406e2187a4df2ad2c26c97cf35f"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "plugin-lint",
+      "exit_code": 0,
+      "log_sha256": "23936697e1fc7b6cea3c022a4c8457209b74dd5e3ba49a5b114acd8ff6e878ce"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "frontend-lint",
+      "exit_code": 0,
+      "log_sha256": "464e04984301575d6868d7faca6664d9bc8468d56c36781621a8f7fb994d8981"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "build",
+      "exit_code": 0,
+      "log_sha256": "c872d9d66e22320ff07c8a304d2feb0373428b13406cba4e48c30d9350a817b4"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "backend-audit",
+      "exit_code": 0,
+      "log_sha256": "ca90a5221e4518c966ebf47acce6f032ccf2ae8323453e5d8278d3f417284cfe"
+    },
+    {
+      "candidate": "mailflow-pr2-integration",
+      "check": "frontend-audit",
+      "exit_code": 0,
+      "log_sha256": "34db9f825708112189db5e237fc0472b15a2b7c25646356a14f3299f4e8bdecb"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "backend-lint",
+      "exit_code": 0,
+      "log_sha256": "08df00802f1ccb8486dc9f8de3cbe630c4e3351e0d1d49766259967716dcbfd3"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "plugin-lint",
+      "exit_code": 0,
+      "log_sha256": "87d2da46e1daca1049d7a6c729d71cef484c024276086560c026e4fde2ff9a17"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "frontend-lint",
+      "exit_code": 0,
+      "log_sha256": "bb1e64e0023b28cb9ec93c56a950c069511add42800f4896e167d10097c715fb"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "build",
+      "exit_code": 0,
+      "log_sha256": "caa7b60742f7ef25671b99c066c885dba7882ed23edf025a9b19da5cabb0c4be"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "backend-audit",
+      "exit_code": 0,
+      "log_sha256": "923d45e8986280eb19f8e6c198cd341e0894f6d5e1738e883271cf3e66f13962"
+    },
+    {
+      "candidate": "mailflow-pr3-integration",
+      "check": "frontend-audit",
+      "exit_code": 0,
+      "log_sha256": "0ad42ca573623e0df4b2f75a5dac60702a5a8bda509b1ea97e0f8796763bb852"
+    }
+  ]
+}

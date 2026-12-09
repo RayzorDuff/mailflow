@@ -150,7 +150,45 @@ describe.skipIf(!ADMIN_URL)('Google multiple applications on PostgreSQL with rea
     expect((await request('/integrations/google/clients', other, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(403);
     const managed = await (await request('/integrations/google/clients/manage')).text();
     expect(managed).not.toContain('workspace-secret'); expect(managed).not.toContain('enc:v1:');
-    expect(JSON.parse(managed)[0].hasSecret).toBe(true);
+    expect(JSON.parse(managed)[0]).toMatchObject({ hasSecret: true, accountCount: 1 });
+  });
+  it('allows Client ID edits only for unused additional applications and protects linked grants', async () => {
+    const blocked = await request('/integrations/google/clients', owner, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        previousClientId: 'workspace',
+        clientId: 'workspace-replaced',
+        label: 'Organization',
+        clientSecret: 'replacement-secret',
+        redirectUri,
+        enabled: true,
+      }),
+    });
+    expect(blocked.status).toBe(409);
+    expect(await blocked.json()).toMatchObject({ code: 'google_client_in_use', accountCount: 1 });
+    expect((await h.pool.query('SELECT oauth_client_id FROM email_accounts WHERE id=$1', [account.id])).rows[0].oauth_client_id).toBe('workspace');
+
+    await saveGoogleClient({ clientId: 'unused-app', clientSecret: 'unused-secret', label: 'Unused', redirectUri, enabled: true });
+    const renamed = await request('/integrations/google/clients', owner, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        previousClientId: 'unused-app',
+        clientId: 'unused-app-v2',
+        label: 'Unused v2',
+        clientSecret: 'unused-secret-v2',
+        redirectUri,
+        enabled: true,
+      }),
+    });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toEqual({ clientId: 'unused-app-v2', label: 'Unused v2', redirectUri, enabled: true });
+    const managed = await (await request('/integrations/google/clients/manage')).json();
+    expect(managed.map(app => ({ clientId: app.clientId, accountCount: app.accountCount }))).toEqual([
+      { clientId: 'workspace', accountCount: 1 },
+      { clientId: 'unused-app-v2', accountCount: 0 },
+    ]);
   });
   it('protects default grants when removing stored configuration would remove its credentials', async () => {
     await h.pool.query("UPDATE email_accounts SET oauth_client_id='personal' WHERE id=$1", [account.id]);

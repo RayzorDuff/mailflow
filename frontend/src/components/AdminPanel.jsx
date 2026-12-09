@@ -44,6 +44,11 @@ import SignInAgainDialog from './SignInAgainDialog.jsx';
 import AddAccountChooser from './AddAccountChooser.jsx';
 import MicrosoftSignIn from './MicrosoftSignIn.jsx';
 import GoogleSignIn from './GoogleSignIn.jsx';
+import GoogleOAuthAppForm, {
+  OAUTH_COMPACT_BUTTON_STYLE,
+  OAuthMessage,
+  OAuthStatusPill,
+} from './GoogleOAuthAppForm.jsx';
 import { describeAccountError } from '../utils/accountErrors.js';
 import { detectProvider } from '../utils/providerDetect.js';
 import { formatRelativeTime, daysSince } from '../utils/relativeTime.js';
@@ -2795,61 +2800,266 @@ function AdditionalGoogleClients({ redirectUri }) {
   const empty = { clientId: '', label: '', clientSecret: '', enabled: true };
   const [apps, setApps] = useState([]);
   const [form, setForm] = useState(empty);
-  const [editing, setEditing] = useState(false);
+  const [editingApp, setEditingApp] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [feedback, setFeedback] = useState(null); // { tone, text }
   const [loadAttempt, setLoadAttempt] = useState(0);
+
+  const validateList = (rows, fallbackError) => {
+    if (!Array.isArray(rows) || rows.some(row => !row || typeof row.clientId !== 'string' || typeof row.label !== 'string')) {
+      throw new Error(fallbackError);
+    }
+    return rows;
+  };
+
   useEffect(() => {
     let active = true;
     api.getManagedGoogleClients().then(rows => {
-      if (!Array.isArray(rows) || rows.some(row => !row || typeof row.clientId !== 'string' || typeof row.label !== 'string')) throw new Error('Invalid Google application list');
-      if (active) setApps(rows);
-    })
-      .catch(err => { if (active) setError(err.message); });
+      const valid = validateList(rows, 'Invalid Google application list');
+      if (active) {
+        setApps(valid);
+        setLoadError('');
+      }
+    }).catch(err => { if (active) setLoadError(err.message); });
     return () => { active = false; };
   }, [loadAttempt]);
-  const save = async e => {
-    e.preventDefault();
+
+  const startEdit = (app) => {
+    setEditingApp(app);
+    setFeedback(null);
+    setForm({
+      clientId: app.clientId,
+      label: app.label,
+      enabled: app.enabled !== false,
+      clientSecret: '',
+    });
+  };
+
+  const resetToCreate = () => {
+    setEditingApp(null);
+    setFeedback(null);
+    setForm(empty);
+  };
+
+  const canEditClientId = !editingApp || (typeof editingApp.accountCount === 'number' && editingApp.accountCount === 0);
+
+  const save = async () => {
+    const trimmedLabel = form.label.trim();
+    if (!trimmedLabel) {
+      setFeedback({ tone: 'error', text: t('mailSignIn.google.errorLabelRequired') });
+      return;
+    }
+    if (!form.clientId.trim()) {
+      setFeedback({ tone: 'error', text: t('mailSignIn.google.errorClientIdRequired') });
+      return;
+    }
+    if (form.clientId !== form.clientId.trim()) {
+      setFeedback({ tone: 'error', text: t('mailSignIn.google.errorClientIdWhitespace') });
+      return;
+    }
+    if (!editingApp && !form.clientSecret.trim()) {
+      setFeedback({ tone: 'error', text: t('mailSignIn.google.errorClientSecretRequired') });
+      return;
+    }
+
     setBusy(true);
-    setError('');
+    setFeedback(null);
     try {
-      const payload = { ...form, redirectUri };
-      if (editing && !payload.clientSecret) delete payload.clientSecret;
+      const payload = {
+        label: trimmedLabel,
+        clientId: form.clientId,
+        enabled: !!form.enabled,
+        redirectUri,
+      };
+      if (editingApp) {
+        payload.previousClientId = editingApp.clientId;
+        if (form.clientSecret) payload.clientSecret = form.clientSecret;
+      } else {
+        payload.create = true;
+        payload.clientSecret = form.clientSecret;
+      }
       await api.saveGoogleClient(payload);
       setForm(empty);
-      setEditing(false);
-      const rows = await api.getManagedGoogleClients();
-      if (!Array.isArray(rows) || rows.some(row => !row || typeof row.clientId !== 'string' || typeof row.label !== 'string')) throw new Error('Application saved, but unable to reload Google application list');
+      setEditingApp(null);
+      const rows = validateList(await api.getManagedGoogleClients(), 'Application saved, but unable to reload Google application list');
       setApps(rows);
-    } catch (err) { setError(err.message); }
-    finally { setBusy(false); }
+      setLoadError('');
+      setFeedback({ tone: 'success', text: t('mailSignIn.saved') });
+    } catch (err) {
+      setFeedback({ tone: 'error', text: err.message });
+    } finally {
+      setBusy(false);
+    }
   };
-  return <div style={{ marginTop: 16, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-    <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('mailSignIn.google.additionalApps', { defaultValue: 'Additional Google applications' })}</div>
-    {error && <button type="button" disabled={busy} onClick={() => { setError(''); setLoadAttempt(n => n + 1); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>}
-    {apps.map(app => <div key={app.clientId} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-      <span>{app.label} — {app.enabled ? t('common.enabled', { defaultValue: 'Enabled' }) : t('common.disabled', { defaultValue: 'Disabled' })}</span>
-      <button type="button" disabled={busy} onClick={() => { setEditing(true); setForm({ clientId: app.clientId, label: app.label, enabled: app.enabled, clientSecret: '' }); }}>{t('common.edit', { defaultValue: 'Edit' })}</button>
-    </div>)}
-    <form onSubmit={save} style={{ display: 'grid', gap: 8 }}>
-      <label>{t('mailSignIn.google.applicationLabel', { defaultValue: 'Application label' })}
-        <input style={{ display: 'block', width: '100%' }} required value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
-      </label>
-      <label>{t('admin.integrations.google.clientId')}
-        <input style={{ display: 'block', width: '100%' }} required readOnly={editing} value={form.clientId} onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))} />
-      </label>
-      <label>{t('admin.integrations.google.clientSecret')}
-        <input style={{ display: 'block', width: '100%' }} type="password" autoComplete="new-password" required={!editing} value={form.clientSecret} onChange={e => setForm(f => ({ ...f, clientSecret: e.target.value }))} />
-      </label>
-      <label><input type="checkbox" checked={form.enabled} onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))} /> {t('mailSignIn.google.allowNewConnections', { defaultValue: 'Allow new connections' })}</label>
-      <div style={{ overflowWrap: 'anywhere', fontSize: 12 }}>{redirectUri}</div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" disabled={busy}>{t('common.save', { defaultValue: 'Save' })}</button>
-        {editing && <button type="button" disabled={busy} onClick={() => { setEditing(false); setForm(empty); }}>{t('common.cancel')}</button>}
+
+  const clientIdNote = editingApp && canEditClientId
+    ? t('mailSignIn.google.clientIdEditableNote')
+    : undefined;
+
+  const clientIdNotice = editingApp && !canEditClientId ? (
+    <OAuthMessage
+      tone="warning"
+      title={t('mailSignIn.google.clientIdLockedTitle')}
+      action={(
+        <button
+          type="button"
+          disabled={busy}
+          onClick={resetToCreate}
+          style={OAUTH_COMPACT_BUTTON_STYLE}
+        >
+          {t('mailSignIn.google.addReplacement')}
+        </button>
+      )}
+    >
+      {t('mailSignIn.google.clientIdLockedBody')}
+    </OAuthMessage>
+  ) : null;
+
+  return (
+    <div
+      data-section="additional-google"
+      style={{ marginTop: 16, borderTop: '1px solid var(--border-subtle)', paddingTop: 16 }}
+    >
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+          {t('mailSignIn.google.additionalApps')}
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2, lineHeight: 1.5 }}>
+          {t('mailSignIn.google.additionalAppsDesc')}
+        </div>
       </div>
-      {error && <div role="alert">{error}</div>}
-    </form>
-  </div>;
+
+      {loadError && (
+        <OAuthMessage
+          tone="error"
+          style={{ marginBottom: 12 }}
+          action={(
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => { setLoadError(''); setLoadAttempt(n => n + 1); }}
+              style={OAUTH_COMPACT_BUTTON_STYLE}
+            >
+              {t('common.retry')}
+            </button>
+          )}
+        >
+          {loadError}
+        </OAuthMessage>
+      )}
+
+      {apps.length > 0 && (
+        <div style={{ display: 'grid', gap: 8, marginBottom: 14 }}>
+          {apps.map(app => {
+            const isEditingThis = editingApp?.clientId === app.clientId;
+            return (
+              <div
+                key={app.clientId}
+                data-google-app={app.clientId}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  background: 'var(--bg-tertiary)',
+                  border: `1px solid ${isEditingThis ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {app.label}
+                    </span>
+                    <OAuthStatusPill
+                      active={app.enabled !== false}
+                      label={app.enabled !== false ? t('mailSignIn.google.statusEnabled') : t('mailSignIn.google.statusDisabled')}
+                    />
+                  </div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    marginTop: 4,
+                    fontSize: 11,
+                    color: 'var(--text-tertiary)',
+                  }}>
+                    <span style={{ fontFamily: 'JetBrains Mono, monospace', overflowWrap: 'anywhere' }}>
+                      {app.clientId}
+                    </span>
+                    {typeof app.accountCount === 'number' && (
+                      <span>{t('mailSignIn.google.connectedAccounts', { count: app.accountCount })}</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => startEdit(app)}
+                  style={{
+                    ...OAUTH_COMPACT_BUTTON_STYLE,
+                    cursor: busy ? 'not-allowed' : 'pointer',
+                    opacity: busy ? 0.6 : 1,
+                    flexShrink: 0,
+                  }}
+                >
+                  {t('common.edit')}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{
+        padding: 14,
+        borderRadius: 8,
+        background: 'var(--bg-secondary)',
+        border: '1px solid var(--border-subtle)',
+      }}>
+        <GoogleOAuthAppForm
+          idPrefix="additional-google"
+          dataForm={editingApp ? 'additional-google-edit' : 'additional-google-create'}
+          header={(
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                {editingApp ? t('mailSignIn.google.editAppTitle') : t('mailSignIn.google.addAppTitle')}
+              </div>
+              {editingApp && typeof editingApp.accountCount === 'number' && (
+                <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                  {t('mailSignIn.google.connectedAccounts', { count: editingApp.accountCount })}
+                </span>
+              )}
+            </div>
+          )}
+          values={{ ...form, redirectUri }}
+          onChange={(patch) => setForm(f => ({ ...f, ...patch }))}
+          showLabel
+          labelPlaceholder={t('mailSignIn.google.applicationLabelPh')}
+          clientIdReadOnly={!canEditClientId}
+          clientIdNote={clientIdNote}
+          clientIdNotice={clientIdNotice}
+          clientSecretRequired={!editingApp}
+          clientSecretPlaceholder={editingApp ? t('mailSignIn.google.clientSecretKeepPh') : t('admin.integrations.google.clientSecretPh')}
+          clientSecretNote={editingApp ? t('mailSignIn.google.clientSecretRotateNote') : undefined}
+          redirectUriEditable={false}
+          redirectUriNote={t('mailSignIn.google.redirectUriSharedNote')}
+          showEnabledToggle
+          enabledLabel={t('mailSignIn.google.allowNewConnections')}
+          enabledDesc={t('mailSignIn.google.allowNewConnectionsDesc')}
+          onSubmit={save}
+          submitLabel={editingApp ? t('common.save') : t('mailSignIn.google.saveApp')}
+          busy={busy}
+          secondaryAction={editingApp ? { label: t('common.cancel'), onClick: resetToCreate } : null}
+          message={feedback}
+        />
+      </div>
+    </div>
+  );
 }
 
 function MailSignInTab() {
@@ -3066,34 +3276,30 @@ function MailSignInTab() {
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t('admin.integrations.google.title')}</div>
               <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 2 }}>{t('admin.integrations.google.description')}</div>
             </div>
-            {pill(googleConfigured, googleConfigured ? t('admin.integrations.google.configured') : t('admin.integrations.google.notConfigured'))}
+            <OAuthStatusPill active={googleConfigured} label={googleConfigured ? t('admin.integrations.google.configured') : t('admin.integrations.google.notConfigured')} />
           </div>
           <div style={section}>
             {disclosure(googleSetupOpen, setGoogleSetupOpen, t('mailSignIn.google.setupToggle'))}
             {googleSetupOpen && (
-              <div>
-                {guide('admin.integrations.google.setupTitle', ['admin.integrations.google.step1', 'admin.integrations.google.step2', 'admin.integrations.google.step3', 'admin.integrations.google.step4'], 'admin.integrations.google.scopeNote')}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                  <Field label={t('admin.integrations.google.clientId')} required>
-                    <input value={googleForm.clientId} onChange={e => setGoogleForm(f => ({ ...f, clientId: e.target.value }))}
-                      placeholder={t('admin.integrations.google.clientIdPh')} style={mono} />
-                  </Field>
-                  <Field label={t('admin.integrations.google.clientSecret')} required>
-                    <input type="password" autoComplete="new-password" value={googleForm.clientSecret}
-                      onChange={e => setGoogleForm(f => ({ ...f, clientSecret: e.target.value }))}
-                      placeholder={t('admin.integrations.google.clientSecretPh')} style={mono} />
-                  </Field>
-                </div>
-                <Field label={t('admin.integrations.google.redirectUri')} required={googleRequired.includes('redirectUri')}>
-                  <input value={googleForm.redirectUri} onChange={e => setGoogleForm(f => ({ ...f, redirectUri: e.target.value }))}
-                    placeholder={googleRedirect} style={mono} />
-                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 5 }}>{t('admin.integrations.google.redirectUriNote', { uri: googleRedirect })}</div>
-                </Field>
-                {buttons('google', googleForm, googleRequired, !!configs.google?.clientId)}
-              </div>
+              <GoogleOAuthAppForm
+                idPrefix="default-google"
+                dataForm="default-google"
+                guide={guide('admin.integrations.google.setupTitle', ['admin.integrations.google.step1', 'admin.integrations.google.step2', 'admin.integrations.google.step3', 'admin.integrations.google.step4'], 'admin.integrations.google.scopeNote')}
+                values={googleForm}
+                onChange={(patch) => setGoogleForm(f => ({ ...f, ...patch }))}
+                clientSecretRequired
+                redirectUriRequired={googleRequired.includes('redirectUri')}
+                redirectUriEditable
+                redirectUriPlaceholder={googleRedirect}
+                redirectUriNote={t('admin.integrations.google.redirectUriNote', { uri: googleRedirect })}
+                onSubmit={() => save('google', googleForm, googleRequired)}
+                submitLabel={t('admin.integrations.google.save')}
+                busy={saving === 'google'}
+                secondaryAction={configs.google?.clientId ? { label: t('admin.integrations.google.remove'), onClick: () => remove('google') } : null}
+              />
             )}
             {message('google')}
-            {googleConfigured && <AdditionalGoogleClients redirectUri={googleForm.redirectUri || googleRedirect} />}
+            {googleConfigured && <AdditionalGoogleClients redirectUri={configs.google?.redirectUri || googleForm.redirectUri || googleRedirect} />}
           </div>
         </div>
       </>)}

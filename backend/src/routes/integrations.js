@@ -5,7 +5,7 @@ import { encrypt, decrypt, isEncrypted } from '../services/encryption.js';
 import { clearRefreshFailure } from '../services/accountErrorCode.js';
 import { getMsConfig, msBuiltinAppEnabled, msBuiltinAppShipped, msPersonalAccountsAvailable, msPersonalSignInVia, msWorkAccountsAvailable } from '../services/microsoftOAuthClient.js';
 import { getGoogleConfig, isOAuthSetting } from '../services/oauthEnv.js';
-import { googleClientChoices, loadGoogleClients, saveGoogleClient } from '../services/googleOAuthConfig.js';
+import { countGoogleClientAccounts, googleClientChoices, loadGoogleClients, saveGoogleClient } from '../services/googleOAuthConfig.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -167,13 +167,14 @@ router.get('/google/clients', async (_req, res) => {
 // Never return either ciphertext or plaintext client secrets.
 router.get('/google/clients/manage', requireAdmin, async (_req, res) => {
   const legacyId = getGoogleConfig().clientId;
-  const configs = await loadGoogleClients();
+  const [configs, counts] = await Promise.all([loadGoogleClients(), countGoogleClientAccounts()]);
   res.json(configs.filter(app => app.clientId !== legacyId).map(app => ({
     clientId: app.clientId,
     label: app.label,
     redirectUri: app.redirectUri,
     enabled: app.enabled !== false,
     hasSecret: !!app.clientSecret,
+    accountCount: counts.get(app.clientId) || 0,
   })));
 });
 
@@ -192,7 +193,13 @@ router.put('/google/clients', requireAdmin, async (req, res) => {
     const saved = await saveGoogleClient(input);
     await recoverAfterChange(req, 'google');
     res.json(saved);
-  } catch {
+  } catch (err) {
+    if (err?.publicMessage) {
+      const body = { error: err.publicMessage };
+      if (err.code) body.code = err.code;
+      if (typeof err.accountCount === 'number') body.accountCount = err.accountCount;
+      return res.status(err.status || 400).json(body);
+    }
     // No raw validation or database error here: it may include credentials.
     res.status(400).json({ error: 'Unable to save Google OAuth application' });
   }

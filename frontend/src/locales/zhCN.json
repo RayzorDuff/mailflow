@@ -2447,7 +2447,30 @@
       "setupToggle": "设置你自己的 Microsoft Entra 应用"
     },
     "google": {
-      "setupToggle": "设置你自己的 Google OAuth 客户端"
+      "setupToggle": "设置你自己的 Google OAuth 客户端",
+      "additionalApps": "其他 Google 应用",
+      "additionalAppsDesc": "添加独立的 Google OAuth 客户端（例如在个人 Gmail 之外同时配置内部 Google Workspace 应用）。现有账号将继续绑定到其登录时使用的应用。",
+      "addAppTitle": "添加 Google 应用",
+      "editAppTitle": "编辑 Google 应用",
+      "applicationLabel": "应用标签",
+      "applicationLabelPh": "Workspace（内部）",
+      "allowNewConnections": "允许新连接",
+      "allowNewConnectionsDesc": "在“添加账号”中提供此应用。关闭后，现有账号仍会继续同步。",
+      "statusEnabled": "已启用",
+      "statusDisabled": "已禁用",
+      "connectedAccounts": "已连接账号：{{count}}",
+      "redirectUriSharedNote": "与默认 Google 应用共享回调 URI。",
+      "clientSecretKeepPh": "留空以保留已保存的密钥",
+      "clientSecretRotateNote": "已存储的密钥不会显示。留空可保留当前密钥，输入新密钥即可完成轮换。",
+      "clientIdEditableNote": "此应用尚未连接任何账号，因此可以修改其客户端 ID。如果切换到其他 Google OAuth 客户端，请同时输入对应的客户端密钥。",
+      "clientIdLockedTitle": "存在已连接账号时无法修改客户端 ID",
+      "clientIdLockedBody": "现有账号依赖此客户端 ID 刷新令牌，不能静默切换到其他 OAuth 客户端。如需迁移，请先关闭“允许新连接”，添加使用新客户端 ID 的 Google 应用，然后让用户通过新应用重新连接账号。",
+      "addReplacement": "添加替代应用",
+      "saveApp": "保存应用",
+      "errorLabelRequired": "请输入应用标签。",
+      "errorClientIdRequired": "请输入 Google OAuth 客户端 ID。",
+      "errorClientIdWhitespace": "客户端 ID 首尾不能包含空格。",
+      "errorClientSecretRequired": "请为新的 Google 应用输入客户端密钥。"
     }
   },
   "accountForm": {
@@ -2462,7 +2485,9 @@
     "finePrint": "你在 Google 自己的页面登录，Google 会将访问权限直接发送到此服务器。",
     "formNote": "Gmail 和 Google Workspace 邮箱可以使用 Google 登录，而不必使用应用专用密码。",
     "appPasswordNote": "Gmail 需要应用专用密码，而不是你的常用密码。请为 Google 帐号开启两步验证，然后创建应用专用密码并填入密码栏。",
-    "createAppPassword": "创建应用专用密码"
+    "createAppPassword": "创建应用专用密码",
+    "application": "Google 应用",
+    "applicationHint": "选择要为此账号使用的 Google OAuth 应用。"
   },
   "tags": {
     "title": "标签",

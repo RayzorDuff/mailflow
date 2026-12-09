@@ -227,6 +227,125 @@ describe('Email providers > Google', () => {
     assert.ok([...document.querySelectorAll('input[type="password"]')].every(i => i.value === ''));
   });
 
+  test('additional application with zero connected accounts supports Client ID editing, secret rotation, toggle, and Cancel preservation', async () => {
+    googleStatus = { configured: true };
+    let apps = [{ clientId: 'unused-id', label: 'Synthetic Org', enabled: true, hasSecret: true, accountCount: 0, redirectUri: CALLBACK }];
+    const puts = [];
+    api.getManagedGoogleClients = async () => apps;
+    api.saveGoogleClient = async (payload) => {
+      puts.push(payload);
+      apps = [{ clientId: payload.clientId, label: payload.label, enabled: payload.enabled, hasSecret: true, accountCount: 0, redirectUri: CALLBACK }];
+      return apps[0];
+    };
+    await openTab('mail-signin', { isAdmin: true });
+    await click(button('common.edit'));
+    const clientInput = document.getElementById('additional-google-client-id');
+    const labelInput = document.getElementById('additional-google-label');
+    const secretInput = document.getElementById('additional-google-client-secret');
+    assert.equal(clientInput.readOnly, false);
+    assert.equal(secretInput.value, '');
+
+    // Cancel discards unsaved changes without calling saveGoogleClient.
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await React.act(async () => {
+      setter.call(labelInput, 'Unsaved Label');
+      labelInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await click(button('common.cancel'));
+    assert.equal(puts.length, 0);
+    assert.ok(text().includes('Synthetic Org'));
+    assert.ok(!text().includes('Unsaved Label'));
+
+    // Edit again and save a new Client ID, label, rotated secret, and disabled new connections.
+    await click(button('common.edit'));
+    await React.act(async () => {
+      setter.call(document.getElementById('additional-google-label'), 'Synthetic Org v2');
+      document.getElementById('additional-google-label').dispatchEvent(new window.Event('input', { bubbles: true }));
+      setter.call(document.getElementById('additional-google-client-id'), 'unused-id-v2');
+      document.getElementById('additional-google-client-id').dispatchEvent(new window.Event('input', { bubbles: true }));
+      setter.call(document.getElementById('additional-google-client-secret'), 'rotated-secret');
+      document.getElementById('additional-google-client-secret').dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    const toggle = document.querySelector('[role="switch"][aria-label="mailSignIn.google.allowNewConnections"]');
+    assert.equal(toggle.getAttribute('aria-checked'), 'true');
+    await click(toggle);
+    assert.equal(toggle.getAttribute('aria-checked'), 'false');
+    await click(button('common.save'));
+    assert.equal(puts.length, 1);
+    assert.deepEqual(puts[0], {
+      previousClientId: 'unused-id',
+      label: 'Synthetic Org v2',
+      clientId: 'unused-id-v2',
+      clientSecret: 'rotated-secret',
+      enabled: false,
+      redirectUri: CALLBACK,
+    });
+    assert.ok(text().includes('Synthetic Org v2'));
+    assert.ok(text().includes('unused-id-v2'));
+    assert.ok(text().includes('mailSignIn.google.statusDisabled'));
+  });
+
+  test('additional application with connected accounts locks Client ID, warns with replacement workflow, and still allows label/secret/toggle updates', async () => {
+    googleStatus = { configured: true };
+    let apps = [{ clientId: 'linked-id', label: 'Workspace Prod', enabled: true, hasSecret: true, accountCount: 2, redirectUri: CALLBACK }];
+    const puts = [];
+    api.getManagedGoogleClients = async () => apps;
+    api.saveGoogleClient = async (payload) => {
+      puts.push(payload);
+      apps = [{ clientId: payload.clientId, label: payload.label, enabled: payload.enabled, hasSecret: true, accountCount: 2, redirectUri: CALLBACK }];
+      return apps[0];
+    };
+    await openTab('mail-signin', { isAdmin: true });
+    await click(button('common.edit'));
+    const clientInput = document.getElementById('additional-google-client-id');
+    assert.equal(clientInput.readOnly, true);
+    assert.ok(text().includes('mailSignIn.google.clientIdLockedTitle'));
+    assert.ok(text().includes('mailSignIn.google.clientIdLockedBody'));
+    assert.ok(button('mailSignIn.google.addReplacement'));
+
+    // Updating label and disabling new connections succeeds while keeping secret omitted when blank.
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await React.act(async () => {
+      setter.call(document.getElementById('additional-google-label'), 'Workspace Legacy');
+      document.getElementById('additional-google-label').dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await click(document.querySelector('[role="switch"][aria-label="mailSignIn.google.allowNewConnections"]'));
+    await click(button('common.save'));
+    assert.equal(puts.length, 1);
+    assert.equal('clientSecret' in puts[0], false);
+    assert.equal(puts[0].clientId, 'linked-id');
+    assert.equal(puts[0].label, 'Workspace Legacy');
+    assert.equal(puts[0].enabled, false);
+
+    // Clicking "Add replacement application" transitions cleanly to create mode.
+    await click(button('common.edit'));
+    await click(button('mailSignIn.google.addReplacement'));
+    assert.equal(document.getElementById('additional-google-client-id').readOnly, false);
+    assert.equal(document.getElementById('additional-google-client-id').value, '');
+  });
+
+  test('additional application form reports actionable validation errors before submitting', async () => {
+    googleStatus = { configured: true };
+    const puts = [];
+    api.getManagedGoogleClients = async () => [];
+    api.saveGoogleClient = async (payload) => { puts.push(payload); return payload; };
+    await openTab('mail-signin', { isAdmin: true });
+    await click(button('mailSignIn.google.saveApp'));
+    assert.equal(puts.length, 0);
+    assert.ok(text().includes('mailSignIn.google.errorLabelRequired'));
+
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await React.act(async () => {
+      setter.call(document.getElementById('additional-google-label'), 'Org App');
+      document.getElementById('additional-google-label').dispatchEvent(new window.Event('input', { bubbles: true }));
+      setter.call(document.getElementById('additional-google-client-id'), ' padded-id ');
+      document.getElementById('additional-google-client-id').dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await click(button('mailSignIn.google.saveApp'));
+    assert.equal(puts.length, 0);
+    assert.ok(text().includes('mailSignIn.google.errorClientIdWhitespace'));
+  });
+
   test('will not save without a redirect URI', async () => {
     await fillGoogle();
     await click(button('admin.integrations.google.save'));

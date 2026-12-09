@@ -2451,7 +2451,30 @@
       "setupToggle": "Настроить свое приложение Microsoft Entra"
     },
     "google": {
-      "setupToggle": "Настроить свой клиент Google OAuth"
+      "setupToggle": "Настроить свой клиент Google OAuth",
+      "additionalApps": "Дополнительные приложения Google",
+      "additionalAppsDesc": "Добавляйте отдельные клиенты Google OAuth (например, внутреннее приложение Google Workspace вместе с личным Gmail). Существующие аккаунты остаются привязанными к приложению, через которое был выполнен вход.",
+      "addAppTitle": "Добавить приложение Google",
+      "editAppTitle": "Редактировать приложение Google",
+      "applicationLabel": "Название приложения",
+      "applicationLabelPh": "Workspace (Внутреннее)",
+      "allowNewConnections": "Разрешить новые подключения",
+      "allowNewConnectionsDesc": "Предлагать это приложение в разделе «Добавить аккаунт». При отключении существующие аккаунты продолжат синхронизацию.",
+      "statusEnabled": "Включено",
+      "statusDisabled": "Отключено",
+      "connectedAccounts": "Подключенные аккаунты: {{count}}",
+      "redirectUriSharedNote": "Используется общий URI обратного вызова приложения Google по умолчанию.",
+      "clientSecretKeepPh": "Оставьте пустым, чтобы сохранить текущий секрет",
+      "clientSecretRotateNote": "Сохраненные секреты никогда не отображаются. Оставьте поле пустым, чтобы сохранить текущий секрет, или введите новый для ротации.",
+      "clientIdEditableNote": "К этому приложению еще не подключены аккаунты, поэтому можно изменить Client ID. При переходе на другой клиент Google OAuth также укажите соответствующий Client Secret.",
+      "clientIdLockedTitle": "Client ID заблокирован, пока подключены аккаунты",
+      "clientIdLockedBody": "Существующие аккаунты используют этот Client ID для обновления токенов и не могут быть незаметно перенесены на другой клиент OAuth. Для миграции отключите «Разрешить новые подключения», добавьте новое приложение Google с новым Client ID и попросите пользователей переподключить аккаунты.",
+      "addReplacement": "Добавить замещающее приложение",
+      "saveApp": "Сохранить приложение",
+      "errorLabelRequired": "Введите название приложения.",
+      "errorClientIdRequired": "Введите Client ID для Google OAuth.",
+      "errorClientIdWhitespace": "Client ID не может содержать пробелы в начале или в конце.",
+      "errorClientSecretRequired": "Введите Client Secret для нового приложения Google."
     }
   },
   "accountForm": {
@@ -2466,7 +2489,9 @@
     "finePrint": "Вы входите на странице Google, и Google передает доступ напрямую на этот сервер.",
     "formNote": "Ящики Gmail и Google Workspace могут входить через Google вместо пароля приложения.",
     "appPasswordNote": "Для Gmail нужен пароль приложения, а не обычный пароль. Включите двухэтапную аутентификацию в аккаунте Google, создайте пароль приложения и введите его в поле пароля.",
-    "createAppPassword": "Создать пароль приложения"
+    "createAppPassword": "Создать пароль приложения",
+    "application": "Приложение Google",
+    "applicationHint": "Выберите приложение Google OAuth для этого аккаунта."
   },
   "tags": {
     "title": "Теги",

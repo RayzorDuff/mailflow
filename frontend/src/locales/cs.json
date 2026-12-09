@@ -2470,7 +2470,30 @@
       "setupToggle": "Nastavit vlastní aplikaci Microsoft Entra"
     },
     "google": {
-      "setupToggle": "Nastavit vlastního klienta Google OAuth"
+      "setupToggle": "Nastavit vlastního klienta Google OAuth",
+      "additionalApps": "Další aplikace Google",
+      "additionalAppsDesc": "Přidejte samostatné klienty Google OAuth (například interní aplikaci Google Workspace vedle osobního Gmailu). Stávající účty zůstávají svázány s aplikací, přes kterou se přihlásily.",
+      "addAppTitle": "Přidat aplikaci Google",
+      "editAppTitle": "Upravit aplikaci Google",
+      "applicationLabel": "Název aplikace",
+      "applicationLabelPh": "Workspace (Interní)",
+      "allowNewConnections": "Povolit nová připojení",
+      "allowNewConnectionsDesc": "Nabízet tuto aplikaci v Přidat účet. Vypnutí zachová synchronizaci stávajících účtů.",
+      "statusEnabled": "Povoleno",
+      "statusDisabled": "Zakázáno",
+      "connectedAccounts": "Připojené účty: {{count}}",
+      "redirectUriSharedNote": "Sdíleno s výchozí zpětnou URI aplikace Google.",
+      "clientSecretKeepPh": "Ponechte prázdné pro zachování uloženého tajemství",
+      "clientSecretRotateNote": "Uložená tajemství se nikdy nezobrazují. Ponechte prázdné pro zachování současného tajemství, nebo zadejte nové pro jeho obměnu.",
+      "clientIdEditableNote": "K této aplikaci zatím nejsou připojeny žádné účty, takže můžete změnit Client ID. Při přechodu na jiného klienta Google OAuth zadejte i odpovídající Client Secret.",
+      "clientIdLockedTitle": "Client ID je uzamčeno, dokud jsou připojeny účty",
+      "clientIdLockedBody": "Stávající účty závisí na tomto Client ID pro obnovování tokenů a nelze je tiše převést na jiného klienta OAuth. Pro migraci vypněte Povolit nová připojení, přidejte novou aplikaci Google s náhradním Client ID a nechte uživatele účty znovu připojit.",
+      "addReplacement": "Přidat náhradní aplikaci",
+      "saveApp": "Uložit aplikaci",
+      "errorLabelRequired": "Zadejte název aplikace.",
+      "errorClientIdRequired": "Zadejte Client ID pro Google OAuth.",
+      "errorClientIdWhitespace": "Client ID nesmí obsahovat mezery na začátku ani na konci.",
+      "errorClientSecretRequired": "Zadejte Client Secret pro novou aplikaci Google."
     }
   },
   "accountForm": {
@@ -2485,7 +2508,9 @@
     "finePrint": "Přihlašujete se na stránce Googlu a Google posílá přístup přímo na tento server.",
     "formNote": "Schránky Gmail a Google Workspace se mohou místo hesla aplikace přihlásit přes Google.",
     "appPasswordNote": "Gmail vyžaduje heslo aplikace, ne vaše běžné heslo. Zapněte pro účet Google dvoufázové ověření, vytvořte heslo aplikace a zadejte ho do pole pro heslo.",
-    "createAppPassword": "Vytvořit heslo aplikace"
+    "createAppPassword": "Vytvořit heslo aplikace",
+    "application": "Aplikace Google",
+    "applicationHint": "Vyberte, kterou aplikaci Google OAuth použít pro tento účet."
   },
   "tags": {
     "title": "Štítky",

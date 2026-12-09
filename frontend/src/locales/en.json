@@ -2447,7 +2447,30 @@
       "setupToggle": "Set up your own Microsoft Entra app"
     },
     "google": {
-      "setupToggle": "Set up your own Google OAuth client"
+      "setupToggle": "Set up your own Google OAuth client",
+      "additionalApps": "Additional Google applications",
+      "additionalAppsDesc": "Add separate Google OAuth clients (for example, an internal Google Workspace app alongside personal Gmail). Existing accounts stay bound to the application they signed in with.",
+      "addAppTitle": "Add Google application",
+      "editAppTitle": "Edit Google application",
+      "applicationLabel": "Application label",
+      "applicationLabelPh": "Workspace (Internal)",
+      "allowNewConnections": "Allow new connections",
+      "allowNewConnectionsDesc": "Offer this application in Add account. Turning this off keeps existing accounts syncing.",
+      "statusEnabled": "Enabled",
+      "statusDisabled": "Disabled",
+      "connectedAccounts": "Connected accounts: {{count}}",
+      "redirectUriSharedNote": "Shared with the default Google application callback URI.",
+      "clientSecretKeepPh": "Leave blank to keep saved secret",
+      "clientSecretRotateNote": "Stored secrets are never shown. Leave blank to keep the current secret, or enter a new one to rotate it.",
+      "clientIdEditableNote": "No accounts are connected to this application yet, so you can change its Client ID. If switching to a different Google OAuth client, enter its matching Client Secret too.",
+      "clientIdLockedTitle": "Client ID locked while accounts are connected",
+      "clientIdLockedBody": "Existing accounts depend on this Client ID for token refresh and cannot be silently moved to another OAuth client. To migrate, turn off Allow new connections, add a new Google application with the replacement Client ID, and have users reconnect under the new application.",
+      "addReplacement": "Add replacement application",
+      "saveApp": "Save application",
+      "errorLabelRequired": "Enter an application label.",
+      "errorClientIdRequired": "Enter a Google OAuth Client ID.",
+      "errorClientIdWhitespace": "Client ID cannot have leading or trailing spaces.",
+      "errorClientSecretRequired": "Enter a Client Secret for the new Google application."
     }
   },
   "accountForm": {
@@ -2462,7 +2485,9 @@
     "finePrint": "You sign in on Google's own page, and Google sends access straight to this server.",
     "formNote": "Gmail and Google Workspace mailboxes can sign in with Google instead of an app password.",
     "appPasswordNote": "Gmail needs an app password, not your regular password. Turn on 2-Step Verification for your Google account, then create an app password and enter it in the password field.",
-    "createAppPassword": "Create an app password"
+    "createAppPassword": "Create an app password",
+    "application": "Google application",
+    "applicationHint": "Choose which Google OAuth application to use for this account."
   },
   "tags": {
     "title": "Tags",

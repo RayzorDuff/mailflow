@@ -2447,7 +2447,30 @@
       "setupToggle": "Configurer votre propre application Microsoft Entra"
     },
     "google": {
-      "setupToggle": "Configurer votre propre client OAuth Google"
+      "setupToggle": "Configurer votre propre client OAuth Google",
+      "additionalApps": "Applications Google supplémentaires",
+      "additionalAppsDesc": "Ajoutez des clients OAuth Google distincts (par exemple, une application Google Workspace interne en plus de Gmail personnel). Les comptes existants restent liés à l’application utilisée lors de leur connexion.",
+      "addAppTitle": "Ajouter une application Google",
+      "editAppTitle": "Modifier l’application Google",
+      "applicationLabel": "Libellé de l’application",
+      "applicationLabelPh": "Workspace (Interne)",
+      "allowNewConnections": "Autoriser les nouvelles connexions",
+      "allowNewConnectionsDesc": "Proposer cette application dans Ajouter un compte. La désactiver laisse les comptes existants se synchroniser.",
+      "statusEnabled": "Activée",
+      "statusDisabled": "Désactivée",
+      "connectedAccounts": "Comptes connectés : {{count}}",
+      "redirectUriSharedNote": "Partagée avec l’URI de rappel de l’application Google par défaut.",
+      "clientSecretKeepPh": "Laisser vide pour conserver le secret enregistré",
+      "clientSecretRotateNote": "Les secrets enregistrés ne sont jamais affichés. Laissez vide pour conserver le secret actuel ou saisissez-en un nouveau pour le renouveler.",
+      "clientIdEditableNote": "Aucun compte n’est encore connecté à cette application, vous pouvez donc modifier son Client ID. Si vous passez à un autre client OAuth Google, saisissez également son Client Secret.",
+      "clientIdLockedTitle": "Client ID verrouillé tant que des comptes sont connectés",
+      "clientIdLockedBody": "Les comptes existants dépendent de ce Client ID pour le renouvellement des jetons et ne peuvent pas être transférés silencieusement vers un autre client OAuth. Pour migrer, désactivez Autoriser les nouvelles connexions, ajoutez une nouvelle application Google avec le Client ID de remplacement et demandez aux utilisateurs de reconnecter leurs comptes.",
+      "addReplacement": "Ajouter une application de remplacement",
+      "saveApp": "Enregistrer l’application",
+      "errorLabelRequired": "Saisissez un libellé d’application.",
+      "errorClientIdRequired": "Saisissez un Client ID Google OAuth.",
+      "errorClientIdWhitespace": "Le Client ID ne peut pas contenir d’espaces en début ou en fin.",
+      "errorClientSecretRequired": "Saisissez un Client Secret pour la nouvelle application Google."
     }
   },
   "accountForm": {
@@ -2462,7 +2485,9 @@
     "finePrint": "Vous vous connectez sur la page de Google, et Google envoie l'accès directement à ce serveur.",
     "formNote": "Les boîtes Gmail et Google Workspace peuvent se connecter avec Google au lieu d'un mot de passe d'application.",
     "appPasswordNote": "Gmail demande un mot de passe d'application, pas votre mot de passe habituel. Activez la validation en deux étapes de votre compte Google, puis créez un mot de passe d'application et saisissez-le dans le champ du mot de passe.",
-    "createAppPassword": "Créer un mot de passe d'application"
+    "createAppPassword": "Créer un mot de passe d'application",
+    "application": "Application Google",
+    "applicationHint": "Choisissez l’application OAuth Google à utiliser pour ce compte."
   },
   "tags": {
     "title": "Tags",

@@ -2447,7 +2447,30 @@
       "setupToggle": "Eigene Microsoft-Entra-App einrichten"
     },
     "google": {
-      "setupToggle": "Eigenen Google-OAuth-Client einrichten"
+      "setupToggle": "Eigenen Google-OAuth-Client einrichten",
+      "additionalApps": "Weitere Google-Anwendungen",
+      "additionalAppsDesc": "Fügen Sie separate Google-OAuth-Clients hinzu (z. B. eine interne Google-Workspace-App neben privatem Gmail). Bestehende Konten bleiben an die Anwendung gebunden, mit der sie angemeldet wurden.",
+      "addAppTitle": "Google-Anwendung hinzufügen",
+      "editAppTitle": "Google-Anwendung bearbeiten",
+      "applicationLabel": "Anwendungsbezeichnung",
+      "applicationLabelPh": "Workspace (Intern)",
+      "allowNewConnections": "Neue Verbindungen zulassen",
+      "allowNewConnectionsDesc": "Diese Anwendung unter Konto hinzufügen anbieten. Beim Deaktivieren synchronisieren bestehende Konten weiter.",
+      "statusEnabled": "Aktiviert",
+      "statusDisabled": "Deaktiviert",
+      "connectedAccounts": "Verbundene Konten: {{count}}",
+      "redirectUriSharedNote": "Wird mit der Callback-URI der Standard-Google-Anwendung geteilt.",
+      "clientSecretKeepPh": "Leer lassen, um gespeichertes Secret zu behalten",
+      "clientSecretRotateNote": "Gespeicherte Secrets werden nie angezeigt. Leer lassen, um das aktuelle Secret zu behalten, oder ein neues zum Rotieren eingeben.",
+      "clientIdEditableNote": "Mit dieser Anwendung sind noch keine Konten verbunden, daher kann die Client-ID geändert werden. Bei Wechsel zu einem anderen Google-OAuth-Client auch das passende Client Secret eingeben.",
+      "clientIdLockedTitle": "Client-ID gesperrt, solange Konten verbunden sind",
+      "clientIdLockedBody": "Bestehende Konten benötigen diese Client-ID zum Aktualisieren von Tokens und können nicht still auf einen anderen OAuth-Client umgestellt werden. Deaktivieren Sie zum Migrieren neue Verbindungen, fügen Sie eine neue Google-Anwendung mit der neuen Client-ID hinzu und lassen Sie Konten neu verbinden.",
+      "addReplacement": "Ersatzanwendung hinzufügen",
+      "saveApp": "Anwendung speichern",
+      "errorLabelRequired": "Geben Sie eine Anwendungsbezeichnung ein.",
+      "errorClientIdRequired": "Geben Sie eine Google-OAuth-Client-ID ein.",
+      "errorClientIdWhitespace": "Die Client-ID darf keine führenden oder nachfolgenden Leerzeichen enthalten.",
+      "errorClientSecretRequired": "Geben Sie ein Client Secret für die neue Google-Anwendung ein."
     }
   },
   "accountForm": {
@@ -2462,7 +2485,9 @@
     "finePrint": "Sie melden sich auf der Seite von Google an, und Google schickt den Zugang direkt an diesen Server.",
     "formNote": "Postfächer von Gmail und Google Workspace können sich statt mit einem App-Passwort mit Google anmelden.",
     "appPasswordNote": "Gmail braucht ein App-Passwort, nicht Ihr normales Passwort. Schalten Sie die Bestätigung in zwei Schritten für Ihr Google-Konto ein, erstellen Sie dann ein App-Passwort und geben Sie es im Passwortfeld ein.",
-    "createAppPassword": "App-Passwort erstellen"
+    "createAppPassword": "App-Passwort erstellen",
+    "application": "Google-Anwendung",
+    "applicationHint": "Wählen Sie aus, welche Google-OAuth-Anwendung für dieses Konto verwendet werden soll."
   },
   "tags": {
     "title": "Tags",

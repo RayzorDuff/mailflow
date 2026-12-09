@@ -2470,7 +2470,22 @@
       "errorLabelRequired": "请输入应用标签。",
       "errorClientIdRequired": "请输入 Google OAuth 客户端 ID。",
       "errorClientIdWhitespace": "客户端 ID 首尾不能包含空格。",
-      "errorClientSecretRequired": "请为新的 Google 应用输入客户端密钥。"
+      "errorClientSecretRequired": "请为新的 Google 应用输入客户端密钥。",
+      "defaultAppLabel": "默认",
+      "defaultEnvNote": "已通过环境变量配置。",
+      "defaultSavedOverEnvNote": "已保存的设置会覆盖环境变量默认值；移除后将恢复环境变量配置。",
+      "defaultLockedBody": "有 {{count}} 个已连接账号依赖默认 Google 应用刷新令牌。如需替换或移除，请先在下方选择已启用的替代应用，并让受影响的用户完成重新授权。",
+      "additionalEmpty": "尚未配置其他 Google 应用。",
+      "deleted": "应用已删除。",
+      "deleteConfirmTitle": "删除 Google 应用",
+      "deleteConfirmBody": "确认删除“{{label}}”（{{clientId}}）吗？此应用目前没有已连接账号。",
+      "deleteBlockedHint": "仍有 {{count}} 个已连接账号依赖此应用，无法删除。",
+      "deleteBlockedUnknown": "无法获取已连接账号状态，已禁用删除操作。",
+      "clientIdLockedBodyCount": "有 {{count}} 个已连接账号依赖此客户端 ID 刷新令牌，不能静默切换。请关闭“允许新连接”，在下方选择替代应用，并待受影响用户重新授权后再删除此应用。",
+      "replacementSelectLabel": "用于用户重新授权的替代应用",
+      "replacementSelectNote": "使用此应用的账号持有者可显式通过所选替代应用重新授权，同时保留账号 ID、缓存邮件和设置。",
+      "replacementNone": "未选择",
+      "replacementBadge": "替代应用：{{label}}"
     }
   },
   "accountForm": {
@@ -2487,7 +2502,11 @@
     "appPasswordNote": "Gmail 需要应用专用密码，而不是你的常用密码。请为 Google 帐号开启两步验证，然后创建应用专用密码并填入密码栏。",
     "createAppPassword": "创建应用专用密码",
     "application": "Google 应用",
-    "applicationHint": "选择要为此账号使用的 Google OAuth 应用。"
+    "applicationHint": "选择要为此账号使用的 Google OAuth 应用。",
+    "replacementTitle": "已有可用的替代 Google 应用",
+    "replacementBody": "管理员已将 {{label}} 配置为替代 Google 应用。重新授权会将此邮箱切换到新客户端，同时保留原有账号 ID、缓存邮件和设置。",
+    "keepCurrentApp": "继续使用当前应用",
+    "reauthorizeWith": "使用 {{label}} 重新授权"
   },
   "tags": {
     "title": "标签",

@@ -2493,7 +2493,22 @@
       "errorLabelRequired": "Wpisz etykietę aplikacji.",
       "errorClientIdRequired": "Wpisz Client ID Google OAuth.",
       "errorClientIdWhitespace": "Client ID nie może mieć spacji na początku ani na końcu.",
-      "errorClientSecretRequired": "Wpisz Client Secret dla nowej aplikacji Google."
+      "errorClientSecretRequired": "Wpisz Client Secret dla nowej aplikacji Google.",
+      "defaultAppLabel": "Domyślna",
+      "defaultEnvNote": "Skonfigurowano za pomocą zmiennych środowiskowych.",
+      "defaultSavedOverEnvNote": "Zapisane ustawienia nadpisują wartości środowiskowe; ich usunięcie przywróci wartości ze środowiska.",
+      "defaultLockedBody": "Połączone konta ({{count}}) korzystają z domyślnej aplikacji Google do odświeżania tokenów. Aby ją zastąpić lub usunąć, wybierz poniżej włączoną aplikację zastępczą i poproś użytkowników o ponowną autoryzację.",
+      "additionalEmpty": "Nie skonfigurowano jeszcze żadnych dodatkowych aplikacji Google.",
+      "deleted": "Aplikacja usunięta.",
+      "deleteConfirmTitle": "Usuń aplikację Google",
+      "deleteConfirmBody": "Usunąć „{{label}}” ({{clientId}})? Ta aplikacja nie ma połączonych kont.",
+      "deleteBlockedHint": "Nie można usunąć, dopóki {{count}} połączonych kont zależy od tej aplikacji.",
+      "deleteBlockedUnknown": "Status połączonych kont jest niedostępny; usuwanie jest wyłączone.",
+      "clientIdLockedBodyCount": "Połączone konta ({{count}}) używają tego Client ID do odświeżania tokenów i nie można ich po cichu przenieść. Wyłącz nowe połączenia, wybierz aplikację zastępczą poniżej i przed usunięciem poproś użytkowników o ponowną autoryzację.",
+      "replacementSelectLabel": "Aplikacja zastępcza do ponownej autoryzacji",
+      "replacementSelectNote": "Użytkownicy z kontami w tej aplikacji mogą jawnie ponownie autoryzować się w wybranym zamienniku, zachowując ID konta, zapisane wiadomości i ustawienia.",
+      "replacementNone": "Nie wybrano",
+      "replacementBadge": "Zamiennik: {{label}}"
     }
   },
   "accountForm": {
@@ -2510,7 +2525,11 @@
     "appPasswordNote": "Gmail wymaga hasła aplikacji, a nie zwykłego hasła. Włącz weryfikację dwuetapową na koncie Google, utwórz hasło aplikacji i wpisz je w polu hasła.",
     "createAppPassword": "Utwórz hasło aplikacji",
     "application": "Aplikacja Google",
-    "applicationHint": "Wybierz aplikację Google OAuth dla tego konta."
+    "applicationHint": "Wybierz aplikację Google OAuth dla tego konta.",
+    "replacementTitle": "Dostępna jest zastępcza aplikacja Google",
+    "replacementBody": "Administrator skonfigurował {{label}} jako zastępczą aplikację Google. Ponowna autoryzacja przełączy skrzynkę na nowego klienta z zachowaniem ID konta, lokalnej pamięci podręcznej i ustawień.",
+    "keepCurrentApp": "Użyj obecnej aplikacji",
+    "reauthorizeWith": "Autoryzuj ponownie z {{label}}"
   },
   "tags": {
     "title": "Tagi",

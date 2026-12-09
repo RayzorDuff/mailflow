@@ -2470,7 +2470,22 @@
       "errorLabelRequired": "Enter an application label.",
       "errorClientIdRequired": "Enter a Google OAuth Client ID.",
       "errorClientIdWhitespace": "Client ID cannot have leading or trailing spaces.",
-      "errorClientSecretRequired": "Enter a Client Secret for the new Google application."
+      "errorClientSecretRequired": "Enter a Client Secret for the new Google application.",
+      "defaultAppLabel": "Default",
+      "defaultEnvNote": "Configured from environment variables.",
+      "defaultSavedOverEnvNote": "Saved settings override environment defaults; removing them restores environment values.",
+      "defaultLockedBody": "Connected accounts ({{count}}) depend on the default Google application for token refresh. To replace or remove it, select an enabled replacement application below and have affected users reauthorize first.",
+      "additionalEmpty": "No additional Google applications configured yet.",
+      "deleted": "Application deleted.",
+      "deleteConfirmTitle": "Delete Google application",
+      "deleteConfirmBody": "Delete \"{{label}}\" ({{clientId}})? This application has no connected accounts.",
+      "deleteBlockedHint": "Cannot delete while {{count}} connected account(s) depend on this application.",
+      "deleteBlockedUnknown": "Connected account status is unavailable; deletion is disabled.",
+      "clientIdLockedBodyCount": "Connected accounts ({{count}}) depend on this Client ID for token refresh and cannot be silently moved to another OAuth client. Disable new connections, select a replacement application below, and have affected users reauthorize before deleting this application.",
+      "replacementSelectLabel": "Replacement application for user reauthorization",
+      "replacementSelectNote": "Users with accounts on this application can explicitly reauthorize under the selected replacement while preserving their account ID, cached messages and settings.",
+      "replacementNone": "None selected",
+      "replacementBadge": "Replacement: {{label}}"
     }
   },
   "accountForm": {
@@ -2487,7 +2502,11 @@
     "appPasswordNote": "Gmail needs an app password, not your regular password. Turn on 2-Step Verification for your Google account, then create an app password and enter it in the password field.",
     "createAppPassword": "Create an app password",
     "application": "Google application",
-    "applicationHint": "Choose which Google OAuth application to use for this account."
+    "applicationHint": "Choose which Google OAuth application to use for this account.",
+    "replacementTitle": "Replacement Google application available",
+    "replacementBody": "An administrator configured {{label}} as the replacement Google application. Reauthorizing switches this mailbox to the new client while preserving its account ID, cached messages and settings.",
+    "keepCurrentApp": "Use current application",
+    "reauthorizeWith": "Reauthorize with {{label}}"
   },
   "tags": {
     "title": "Tags",

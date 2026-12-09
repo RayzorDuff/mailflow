@@ -2470,7 +2470,22 @@
       "errorLabelRequired": "Saisissez un libellé d’application.",
       "errorClientIdRequired": "Saisissez un Client ID Google OAuth.",
       "errorClientIdWhitespace": "Le Client ID ne peut pas contenir d’espaces en début ou en fin.",
-      "errorClientSecretRequired": "Saisissez un Client Secret pour la nouvelle application Google."
+      "errorClientSecretRequired": "Saisissez un Client Secret pour la nouvelle application Google.",
+      "defaultAppLabel": "Par défaut",
+      "defaultEnvNote": "Configurée à partir des variables d’environnement.",
+      "defaultSavedOverEnvNote": "Les paramètres enregistrés remplacent les variables d’environnement ; les supprimer restaure les valeurs d’environnement.",
+      "defaultLockedBody": "Les comptes connectés ({{count}}) dépendent de l’application Google par défaut pour renouveler les jetons. Pour la remplacer ou la supprimer, sélectionnez une application de remplacement activée et demandez aux utilisateurs de se réautoriser.",
+      "additionalEmpty": "Aucune application Google supplémentaire configurée pour le moment.",
+      "deleted": "Application supprimée.",
+      "deleteConfirmTitle": "Supprimer l’application Google",
+      "deleteConfirmBody": "Supprimer « {{label}} » ({{clientId}}) ? Cette application n’a aucun compte connecté.",
+      "deleteBlockedHint": "Suppression impossible tant que {{count}} compte(s) connecté(s) dépendent de cette application.",
+      "deleteBlockedUnknown": "Statut des comptes connectés indisponible ; suppression désactivée.",
+      "clientIdLockedBodyCount": "Les comptes connectés ({{count}}) dépendent de ce Client ID pour renouveler les jetons et ne peuvent pas être transférés silencieusement. Désactivez les nouvelles connexions, choisissez une application de remplacement ci-dessous et faites réautoriser les comptes avant de supprimer cette application.",
+      "replacementSelectLabel": "Application de remplacement pour réautorisation",
+      "replacementSelectNote": "Les utilisateurs possédant des comptes sur cette application peuvent se réautoriser explicitement avec le remplacement choisi tout en conservant leur identifiant de compte, messages en cache et réglages.",
+      "replacementNone": "Aucune sélectionnée",
+      "replacementBadge": "Remplacement : {{label}}"
     }
   },
   "accountForm": {
@@ -2487,7 +2502,11 @@
     "appPasswordNote": "Gmail demande un mot de passe d'application, pas votre mot de passe habituel. Activez la validation en deux étapes de votre compte Google, puis créez un mot de passe d'application et saisissez-le dans le champ du mot de passe.",
     "createAppPassword": "Créer un mot de passe d'application",
     "application": "Application Google",
-    "applicationHint": "Choisissez l’application OAuth Google à utiliser pour ce compte."
+    "applicationHint": "Choisissez l’application OAuth Google à utiliser pour ce compte.",
+    "replacementTitle": "Application Google de remplacement disponible",
+    "replacementBody": "Un administrateur a configuré {{label}} comme application Google de remplacement. La réautorisation bascule cette boîte vers le nouveau client tout en conservant son identifiant, ses messages en cache et ses réglages.",
+    "keepCurrentApp": "Utiliser l’application actuelle",
+    "reauthorizeWith": "Réautoriser avec {{label}}"
   },
   "tags": {
     "title": "Tags",

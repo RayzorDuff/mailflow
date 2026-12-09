@@ -2493,7 +2493,22 @@
       "errorLabelRequired": "Zadejte název aplikace.",
       "errorClientIdRequired": "Zadejte Client ID pro Google OAuth.",
       "errorClientIdWhitespace": "Client ID nesmí obsahovat mezery na začátku ani na konci.",
-      "errorClientSecretRequired": "Zadejte Client Secret pro novou aplikaci Google."
+      "errorClientSecretRequired": "Zadejte Client Secret pro novou aplikaci Google.",
+      "defaultAppLabel": "Výchozí",
+      "defaultEnvNote": "Nakonfigurováno z proměnných prostředí.",
+      "defaultSavedOverEnvNote": "Uložená nastavení přepisují výchozí hodnoty z prostředí; jejich odebrání obnoví hodnoty z prostředí.",
+      "defaultLockedBody": "Připojené účty ({{count}}) závisí na výchozí aplikaci Google pro obnovování tokenů. Chcete-li ji nahradit nebo odebrat, vyberte povolenou náhradní aplikaci níže a nechte dotčené uživatele nejprve znovu autorizovat.",
+      "additionalEmpty": "Zatím nejsou nakonfigurovány žádné další aplikace Google.",
+      "deleted": "Aplikace smazána.",
+      "deleteConfirmTitle": "Smazat aplikaci Google",
+      "deleteConfirmBody": "Smazat „{{label}}“ ({{clientId}})? Tato aplikace nemá žádné připojené účty.",
+      "deleteBlockedHint": "Nelze smazat, dokud na této aplikaci závisí {{count}} připojených účtů.",
+      "deleteBlockedUnknown": "Stav připojených účtů není dostupný; mazání je zakázáno.",
+      "clientIdLockedBodyCount": "Připojené účty ({{count}}) závisí na tomto Client ID pro obnovování tokenů a nelze je tiše převést. Vypněte nová připojení, vyberte náhradní aplikaci níže a před smazáním nechte uživatele účty znovu autorizovat.",
+      "replacementSelectLabel": "Náhradní aplikace pro opětovnou autorizaci",
+      "replacementSelectNote": "Uživatelé s účty na této aplikaci se mohou výslovně znovu autorizovat pod vybranou náhradou při zachování ID účtu, uložených zpráv a nastavení.",
+      "replacementNone": "Nevybráno",
+      "replacementBadge": "Náhrada: {{label}}"
     }
   },
   "accountForm": {
@@ -2510,7 +2525,11 @@
     "appPasswordNote": "Gmail vyžaduje heslo aplikace, ne vaše běžné heslo. Zapněte pro účet Google dvoufázové ověření, vytvořte heslo aplikace a zadejte ho do pole pro heslo.",
     "createAppPassword": "Vytvořit heslo aplikace",
     "application": "Aplikace Google",
-    "applicationHint": "Vyberte, kterou aplikaci Google OAuth použít pro tento účet."
+    "applicationHint": "Vyberte, kterou aplikaci Google OAuth použít pro tento účet.",
+    "replacementTitle": "K dispozici je náhradní aplikace Google",
+    "replacementBody": "Správce nastavil {{label}} jako náhradní aplikaci Google. Opětovná autorizace přepne schránku na nového klienta při zachování ID účtu, zpráv v mezipaměti a nastavení.",
+    "keepCurrentApp": "Použít stávající aplikaci",
+    "reauthorizeWith": "Znovu autorizovat přes {{label}}"
   },
   "tags": {
     "title": "Štítky",

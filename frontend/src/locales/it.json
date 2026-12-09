@@ -2470,7 +2470,22 @@
       "errorLabelRequired": "Inserisci un’etichetta per l’applicazione.",
       "errorClientIdRequired": "Inserisci un Client ID Google OAuth.",
       "errorClientIdWhitespace": "Il Client ID non può avere spazi iniziali o finali.",
-      "errorClientSecretRequired": "Inserisci un Client Secret per la nuova applicazione Google."
+      "errorClientSecretRequired": "Inserisci un Client Secret per la nuova applicazione Google.",
+      "defaultAppLabel": "Predefinita",
+      "defaultEnvNote": "Configurata tramite variabili d’ambiente.",
+      "defaultSavedOverEnvNote": "Le impostazioni salvate sostituiscono i valori d’ambiente; rimuovendole si ripristinano i valori d’ambiente.",
+      "defaultLockedBody": "Gli account connessi ({{count}}) dipendono dall’applicazione Google predefinita per rinnovare i token. Per sostituirla o rimuoverla, seleziona un’applicazione sostitutiva attiva e fai riautorizzare prima gli utenti interessati.",
+      "additionalEmpty": "Nessuna applicazione Google aggiuntiva configurata.",
+      "deleted": "Applicazione eliminata.",
+      "deleteConfirmTitle": "Elimina applicazione Google",
+      "deleteConfirmBody": "Eliminare \"{{label}}\" ({{clientId}})? Questa applicazione non ha account connessi.",
+      "deleteBlockedHint": "Impossibile eliminare mentre {{count}} account connessi dipendono da questa applicazione.",
+      "deleteBlockedUnknown": "Stato degli account connessi non disponibile; eliminazione disabilitata.",
+      "clientIdLockedBodyCount": "Gli account connessi ({{count}}) dipendono da questo Client ID per rinnovare i token e non possono essere spostati silenziosamente. Disattiva nuove connessioni, seleziona un’applicazione sostitutiva sotto e fai riautorizzare gli utenti prima di eliminare questa applicazione.",
+      "replacementSelectLabel": "Applicazione sostitutiva per riautorizzazione",
+      "replacementSelectNote": "Gli utenti con account su questa applicazione possono riautorizzarsi esplicitamente sul sostituto scelto mantenendo ID account, messaggi in cache e impostazioni.",
+      "replacementNone": "Nessuna selezionata",
+      "replacementBadge": "Sostituzione: {{label}}"
     }
   },
   "accountForm": {
@@ -2487,7 +2502,11 @@
     "appPasswordNote": "Gmail richiede una password per le app, non la tua password abituale. Attiva la verifica in due passaggi per il tuo account Google, poi crea una password per le app e inseriscila nel campo della password.",
     "createAppPassword": "Crea una password per le app",
     "application": "Applicazione Google",
-    "applicationHint": "Scegli quale applicazione OAuth Google usare per questo account."
+    "applicationHint": "Scegli quale applicazione OAuth Google usare per questo account.",
+    "replacementTitle": "Applicazione Google sostitutiva disponibile",
+    "replacementBody": "Un amministratore ha configurato {{label}} come applicazione Google sostitutiva. La riautorizzazione passa questa casella al nuovo client mantenendo ID account, messaggi in cache e impostazioni.",
+    "keepCurrentApp": "Usa applicazione attuale",
+    "reauthorizeWith": "Riautorizza con {{label}}"
   },
   "tags": {
     "title": "Tag",

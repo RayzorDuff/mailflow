@@ -60,6 +60,12 @@ export const OAUTH_COMPACT_BUTTON_STYLE = {
   fontWeight: 500,
 };
 
+export const OAUTH_COMPACT_DANGER_BUTTON_STYLE = {
+  ...OAUTH_COMPACT_BUTTON_STYLE,
+  color: 'var(--red)',
+  borderColor: 'rgba(248,113,113,0.35)',
+};
+
 export function OAuthField({ label, htmlFor, required = false, note, style, children }) {
   return (
     <div style={{ marginBottom: 14, ...style }}>

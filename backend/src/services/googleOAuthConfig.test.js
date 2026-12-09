@@ -5,31 +5,50 @@ vi.mock('./encryption.js', () => ({
   decrypt: value => value.slice(7),
   isEncrypted: value => typeof value === 'string' && value.startsWith('enc:v1:'),
 }));
-import { countGoogleClientAccounts, encodeGoogleClients, loadGoogleClients, saveGoogleClient } from './googleOAuthConfig.js';
+import {
+  GOOGLE_CLIENTS_KEY,
+  GOOGLE_DEFAULT_REPLACEMENT_KEY,
+  countGoogleClientAccounts,
+  countGoogleDefaultAccounts,
+  deleteGoogleClient,
+  encodeGoogleClients,
+  loadGoogleClients,
+  resolveGoogleReplacement,
+  saveDefaultGoogleReplacement,
+  saveGoogleClient,
+} from './googleOAuthConfig.js';
 
 const app = { clientId: 'workspace', clientSecret: 'test-secret', label: 'Workspace', redirectUri: 'https://mail.example.test/oauth/google/callback' };
 
-function makeTx({ stored = [], linkedCounts = {} } = {}) {
-  let savedValue = stored.length ? JSON.stringify(stored) : null;
+function makeTx({ stored = [], linkedCounts = {}, defaultReplacement = null } = {}) {
+  const settings = new Map();
+  if (stored.length) settings.set(GOOGLE_CLIENTS_KEY, JSON.stringify(stored));
+  if (defaultReplacement) settings.set(GOOGLE_DEFAULT_REPLACEMENT_KEY, defaultReplacement);
   const db = {
     query: vi.fn(async (sql, params = []) => {
       if (sql.includes('pg_advisory_xact_lock')) return { rows: [] };
       if (sql.includes('SELECT value FROM system_settings')) {
-        return { rows: savedValue ? [{ value: savedValue }] : [] };
+        return { rows: settings.has(params[0]) ? [{ value: settings.get(params[0]) }] : [] };
       }
       if (sql.includes('SELECT COUNT(*)::int AS count FROM email_accounts')) {
         return { rows: [{ count: linkedCounts[params[0]] || 0 }] };
       }
       if (sql.includes('INSERT INTO system_settings')) {
-        savedValue = params[1];
+        settings.set(params[0], params[1]);
+        return { rows: [] };
+      }
+      if (sql.includes('DELETE FROM system_settings')) {
+        settings.delete(params[0]);
         return { rows: [] };
       }
       throw new Error(`unexpected sql: ${sql}`);
     }),
   };
   return {
+    db,
     transaction: async fn => fn(db),
-    getStored: () => (savedValue ? JSON.parse(savedValue) : []),
+    getStored: () => (settings.has(GOOGLE_CLIENTS_KEY) ? JSON.parse(settings.get(GOOGLE_CLIENTS_KEY)) : []),
+    getDefaultReplacement: () => settings.get(GOOGLE_DEFAULT_REPLACEMENT_KEY) || null,
   };
 }
 
@@ -47,7 +66,7 @@ describe('additional Google OAuth configuration', () => {
     const db = { query: vi.fn().mockResolvedValue({ rows: [{ value }] }) };
     expect(await loadGoogleClients(db)).toEqual([
       { clientId: 'default', clientSecret: 'default-secret', redirectUri: app.redirectUri, label: 'Default', enabled: true },
-      { ...app, enabled: false },
+      { ...app, enabled: false, replacedByClientId: null },
     ]);
   });
   it('rejects duplicate identities including the default', () => {
@@ -89,6 +108,7 @@ describe('additional Google OAuth configuration', () => {
       label: 'Workspace Renamed',
       redirectUri: app.redirectUri,
       enabled: true,
+      replacedByClientId: null,
     });
     const stored = tx.getStored();
     expect(stored.map(item => item.clientId)).toEqual(['workspace-renamed', 'second']);
@@ -110,6 +130,7 @@ describe('additional Google OAuth configuration', () => {
       label: 'Workspace Updated',
       redirectUri: app.redirectUri,
       enabled: false,
+      replacedByClientId: null,
     });
     expect(tx.getStored()[0].clientSecret).toBe('enc:v1:rotated-secret');
   });
@@ -166,5 +187,65 @@ describe('additional Google OAuth configuration', () => {
       redirectUri: app.redirectUri,
       enabled: true,
     }, tx.transaction)).rejects.toMatchObject({ status: 404, code: 'google_client_not_found' });
+  });
+  it('deletes unused additional applications and clears dangling replacement pointers', async () => {
+    const initial = JSON.parse(encodeGoogleClients([
+      { ...app, clientId: 'app-1', label: 'App 1', enabled: false, replacedByClientId: 'app-2' },
+      { ...app, clientId: 'app-2', label: 'App 2', enabled: true },
+      { ...app, clientId: 'app-3', label: 'App 3', enabled: true },
+    ], 'default'));
+    const tx = makeTx({ stored: initial, linkedCounts: { 'app-1': 2, 'app-2': 0, 'app-3': 0 }, defaultReplacement: 'app-2' });
+
+    // Refuses deletion when accounts depend on the application.
+    await expect(deleteGoogleClient('app-1', tx.transaction))
+      .rejects.toMatchObject({ status: 409, code: 'google_client_in_use', accountCount: 2 });
+    // Refuses deleting the default application here.
+    await expect(deleteGoogleClient('default', tx.transaction))
+      .rejects.toMatchObject({ status: 409, code: 'google_default_protected' });
+    // Deletes unused app-2 and clears pointers to it.
+    expect(await deleteGoogleClient('app-2', tx.transaction)).toEqual({ deleted: true, clientId: 'app-2' });
+    expect(tx.getStored().map(item => item.clientId)).toEqual(['app-1', 'app-3']);
+    expect(tx.getStored()[0].replacedByClientId).toBeUndefined();
+    expect(tx.getDefaultReplacement()).toBeNull();
+  });
+  it('validates replacement targets and resolves enabled replacements for default and additional apps', async () => {
+    const initial = JSON.parse(encodeGoogleClients([
+      { ...app, clientId: 'old-app', label: 'Old App', enabled: false },
+      { ...app, clientId: 'new-app', label: 'New App', enabled: true },
+      { ...app, clientId: 'off-app', label: 'Off App', enabled: false },
+    ], 'default'));
+    const tx = makeTx({ stored: initial });
+
+    await expect(saveGoogleClient({
+      previousClientId: 'old-app',
+      clientId: 'old-app',
+      label: 'Old App',
+      redirectUri: app.redirectUri,
+      enabled: false,
+      replacedByClientId: 'off-app',
+    }, tx.transaction)).rejects.toMatchObject({ status: 400, code: 'google_replacement_invalid' });
+
+    const updated = await saveGoogleClient({
+      previousClientId: 'old-app',
+      clientId: 'old-app',
+      label: 'Old App',
+      redirectUri: app.redirectUri,
+      enabled: false,
+      replacedByClientId: 'new-app',
+    }, tx.transaction);
+    expect(updated.replacedByClientId).toBe('new-app');
+    expect(await resolveGoogleReplacement('old-app', tx.db)).toEqual({
+      clientId: 'new-app',
+      label: 'New App',
+      redirectUri: app.redirectUri,
+    });
+
+    await saveDefaultGoogleReplacement('new-app', tx.transaction);
+    expect(await resolveGoogleReplacement('default', tx.db)).toEqual({
+      clientId: 'new-app',
+      label: 'New App',
+      redirectUri: app.redirectUri,
+    });
+    expect(await countGoogleDefaultAccounts('default', { query: vi.fn().mockResolvedValue({ rows: [{ count: 3 }] }) })).toBe(3);
   });
 });

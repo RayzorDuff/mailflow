@@ -2470,7 +2470,22 @@
       "errorLabelRequired": "Informe um rótulo para o aplicativo.",
       "errorClientIdRequired": "Informe um Client ID do Google OAuth.",
       "errorClientIdWhitespace": "O Client ID não pode ter espaços no início ou no fim.",
-      "errorClientSecretRequired": "Informe um Client Secret para o novo aplicativo Google."
+      "errorClientSecretRequired": "Informe um Client Secret para o novo aplicativo Google.",
+      "defaultAppLabel": "Padrão",
+      "defaultEnvNote": "Configurado por variáveis de ambiente.",
+      "defaultSavedOverEnvNote": "Configurações salvas sobrescrevem os padrões do ambiente; removê-las restaura os valores do ambiente.",
+      "defaultLockedBody": "Contas conectadas ({{count}}) dependem do aplicativo Google padrão para renovar tokens. Para substituí-lo ou removê-lo, selecione um aplicativo substituto habilitado abaixo e peça aos usuários para reautorizar primeiro.",
+      "additionalEmpty": "Nenhum aplicativo Google adicional configurado ainda.",
+      "deleted": "Aplicativo excluído.",
+      "deleteConfirmTitle": "Excluir aplicativo Google",
+      "deleteConfirmBody": "Excluir \"{{label}}\" ({{clientId}})? Este aplicativo não possui contas conectadas.",
+      "deleteBlockedHint": "Não é possível excluir enquanto {{count}} conta(s) conectada(s) dependerem deste aplicativo.",
+      "deleteBlockedUnknown": "Status de contas conectadas indisponível; exclusão desabilitada.",
+      "clientIdLockedBodyCount": "Contas conectadas ({{count}}) dependem deste Client ID para renovar tokens e não podem ser movidas silenciosamente. Desative novas conexões, selecione um aplicativo substituto abaixo e peça aos usuários para reautorizar antes de excluir.",
+      "replacementSelectLabel": "Aplicativo substituto para reautorização",
+      "replacementSelectNote": "Usuários com contas neste aplicativo podem reautorizar explicitamente no substituto escolhido preservando o ID da conta, mensagens em cache e configurações.",
+      "replacementNone": "Nenhum selecionado",
+      "replacementBadge": "Substituto: {{label}}"
     }
   },
   "accountForm": {
@@ -2487,7 +2502,11 @@
     "appPasswordNote": "O Gmail precisa de uma senha de app, não da sua senha normal. Ative a verificação em duas etapas da sua Conta do Google, crie uma senha de app e digite-a no campo de senha.",
     "createAppPassword": "Criar uma senha de app",
     "application": "Aplicativo Google",
-    "applicationHint": "Escolha qual aplicativo Google OAuth usar para esta conta."
+    "applicationHint": "Escolha qual aplicativo Google OAuth usar para esta conta.",
+    "replacementTitle": "Aplicativo Google substituto disponível",
+    "replacementBody": "Um administrador configurou {{label}} como aplicativo Google substituto. Reautorizar migra esta caixa para o novo cliente preservando o ID da conta, mensagens em cache e configurações.",
+    "keepCurrentApp": "Usar aplicativo atual",
+    "reauthorizeWith": "Reautorizar com {{label}}"
   },
   "tags": {
     "title": "Tags",

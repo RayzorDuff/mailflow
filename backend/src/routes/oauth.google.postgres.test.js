@@ -183,12 +183,34 @@ describe.skipIf(!ADMIN_URL)('Google multiple applications on PostgreSQL with rea
       }),
     });
     expect(renamed.status).toBe(200);
-    expect(await renamed.json()).toEqual({ clientId: 'unused-app-v2', label: 'Unused v2', redirectUri, enabled: true });
+    expect(await renamed.json()).toEqual({
+      clientId: 'unused-app-v2',
+      label: 'Unused v2',
+      redirectUri,
+      enabled: true,
+      replacedByClientId: null,
+    });
     const managed = await (await request('/integrations/google/clients/manage')).json();
     expect(managed.map(app => ({ clientId: app.clientId, accountCount: app.accountCount }))).toEqual([
       { clientId: 'workspace', accountCount: 1 },
       { clientId: 'unused-app-v2', accountCount: 0 },
     ]);
+
+    // Deleting in-use workspace is rejected with 409; explicit replacement reauthorization preserves account ID and enables deletion.
+    expect((await request('/integrations/google/clients/workspace', owner, { method: 'DELETE' })).status).toBe(409);
+    await saveGoogleClient({
+      previousClientId: 'workspace',
+      clientId: 'workspace',
+      label: 'Organization',
+      redirectUri,
+      enabled: false,
+      replacedByClientId: 'unused-app-v2',
+    });
+    const migrateState = await start('unused-app-v2', '&accountId=' + account.id + '&replaceClient=1');
+    expect((await callback(migrateState)).headers.get('location')).toContain('oauth_success=google');
+    const migrated = (await h.pool.query('SELECT id,name,oauth_client_id FROM email_accounts WHERE id=$1', [account.id])).rows[0];
+    expect(migrated).toEqual({ id: account.id, name: 'Keep name', oauth_client_id: 'unused-app-v2' });
+    expect((await request('/integrations/google/clients/workspace', owner, { method: 'DELETE' })).status).toBe(200);
   });
   it('protects default grants when removing stored configuration would remove its credentials', async () => {
     await h.pool.query("UPDATE email_accounts SET oauth_client_id='personal' WHERE id=$1", [account.id]);

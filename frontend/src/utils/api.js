@@ -472,6 +472,13 @@ export const api = {
     return res.ok ? (await res.json()).result : null;
   },
   getIntegrationsStatus: () => request('GET', '/integrations/status'),
+  getGoogleClients: () => request('GET', '/integrations/google/clients'),
+  getManagedGoogleClients: () => request('GET', '/integrations/google/clients/manage'),
+  saveGoogleClient: (config) => request('PUT', '/integrations/google/clients', config),
+  deleteGoogleClient: (clientId) => request('DELETE', `/integrations/google/clients/${encodeURIComponent(clientId)}`),
+  getGoogleDefaultMeta: () => request('GET', '/integrations/google/default/meta'),
+  setGoogleDefaultReplacement: (replacedByClientId) => request('PUT', '/integrations/google/default/replacement', { replacedByClientId }),
+  getGoogleAccountReplacement: (accountId) => request('GET', `/integrations/google/accounts/${encodeURIComponent(accountId)}/replacement`),
   saveIntegration: (provider, config) => request('POST', `/integrations/${provider}`, config),
   deleteIntegration: (provider) => request('DELETE', `/integrations/${provider}`),
   setMsBuiltinApp: (enabled) => request('PUT', '/integrations/microsoft/builtin-app', { enabled }),

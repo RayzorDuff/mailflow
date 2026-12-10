@@ -19,6 +19,29 @@ describe('mailbox sign-in (/oauth) for a locked session', () => {
     }
   });
 
+  it('refuses starting or completing Google replacement reauthorization while locked', () => {
+    const startRes = { status: vi.fn(() => startRes), json: vi.fn(() => startRes), redirect: vi.fn() };
+    const startNext = vi.fn();
+    refuseLockedSession(
+      {
+        method: 'GET',
+        path: '/google',
+        query: { accountId: 'acc-1', clientId: 'replacement-client', replaceClient: '1' },
+        session: { userId: 'u1', locked: true },
+      },
+      startRes,
+      startNext,
+    );
+    expect(startNext).not.toHaveBeenCalled();
+    expect(startRes.status).toHaveBeenCalledWith(423);
+
+    expect(run({ path: '/google/callback', locked: true })).toEqual({
+      passed: false,
+      status: undefined,
+      redirect: `/?oauth_error=${encodeURIComponent('MailFlow locked during sign-in. Please try again.')}`,
+    });
+  });
+
   it('sends a provider callback back to the app, which shows the lock screen', () => {
     for (const path of ['/microsoft/callback', '/google/callback']) {
       expect(run({ path, locked: true })).toEqual({ passed: false, status: undefined, redirect: `/?oauth_error=${encodeURIComponent('MailFlow locked during sign-in. Please try again.')}` });

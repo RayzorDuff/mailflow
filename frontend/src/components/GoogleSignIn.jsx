@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../utils/api.js';
 import { SignInResult } from './MicrosoftDeviceCode.jsx';
+import {
+  OAUTH_COMPACT_BUTTON_STYLE,
+  OAUTH_INPUT_STYLE,
+  OAUTH_PRIMARY_BUTTON_STYLE,
+  OAUTH_SECONDARY_BUTTON_STYLE,
+  OAuthField,
+  OAuthMessage,
+  OAuthSelect,
+} from './GoogleOAuthAppForm.jsx';
 
 // "Sign in with Google" inside Add account: Google's own page opens in a new tab, and the
 // outcome comes back once the server has waited for the mailbox's first connection, as for
@@ -52,10 +61,10 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
     document.body.removeChild(a);
   };
 
-  const primary = { padding: '8px 16px', background: 'var(--accent)', border: 'none', borderRadius: 8, color: 'var(--accent-text)', cursor: 'pointer', fontSize: 13, fontWeight: 500 };
+  const canContinue = !!clientId && state !== 'waiting';
 
   return (
-    <div>
+    <div className="mf-signin-form">
       <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 14 }}>{t('googleSignIn.title')}</div>
       <div data-google-sign-in style={{ padding: 14, borderRadius: 8, background: 'var(--bg-elevated)', border: '1px solid var(--border)' }}>
         {state?.result ? (
@@ -63,27 +72,69 @@ export default function GoogleSignIn({ onSignedIn, onDone, onCancel }) {
         ) : (
           <>
             {state?.error && (
-              <div role="alert" style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10, overflowWrap: 'anywhere' }}>
+              <OAuthMessage tone="error" style={{ marginBottom: 12 }}>
                 {t('accountErrors.signInFailed')}: {state.error}
-              </div>
+              </OAuthMessage>
             )}
             {state === 'waiting' && (
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 10 }}>{t('accountErrors.signInDialog.waitingGoogle')}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12 }}>{t('accountErrors.signInDialog.waitingGoogle')}</div>
             )}
-            {(loadError || clients?.length === 0) && <div role="alert">
-              {t('accountErrors.signInFailed')}
-              <button type="button" onClick={() => { setLoadError(false); setClients(null); setClientId(''); setLoadAttempt(n => n + 1); }}>{t('common.retry', { defaultValue: 'Retry' })}</button>
-            </div>}
-            {clients?.length === 1 && <div style={{ marginBottom: 12 }}>{clients[0].label}</div>}
-            {clients?.length > 1 && <label style={{ display: 'block', marginBottom: 12 }}>
-              {t('googleSignIn.application', { defaultValue: 'Google application' })}
-              <select value={clientId} disabled={state === 'waiting'} onChange={e => setClientId(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 6 }}>
-                {clients.map(app => <option key={app.clientId} value={app.clientId}>{app.label}</option>)}
-              </select>
-            </label>}
+            {(loadError || clients?.length === 0) && (
+              <OAuthMessage
+                tone="error"
+                style={{ marginBottom: 12 }}
+                action={(
+                  <button
+                    type="button"
+                    onClick={() => { setLoadError(false); setClients(null); setClientId(''); setLoadAttempt(n => n + 1); }}
+                    style={OAUTH_COMPACT_BUTTON_STYLE}
+                  >
+                    {t('common.retry')}
+                  </button>
+                )}
+              >
+                {t('accountErrors.signInFailed')}
+              </OAuthMessage>
+            )}
+            {clients?.length === 1 && (
+              <OAuthField label={t('googleSignIn.application')}>
+                <div style={{ ...OAUTH_INPUT_STYLE, opacity: 0.9 }}>{clients[0].label}</div>
+              </OAuthField>
+            )}
+            {clients?.length > 1 && (
+              <OAuthField
+                label={t('googleSignIn.application')}
+                htmlFor="google-oauth-application"
+                note={t('googleSignIn.applicationHint')}
+              >
+                <OAuthSelect
+                  id="google-oauth-application"
+                  value={clientId}
+                  disabled={state === 'waiting'}
+                  onChange={e => setClientId(e.target.value)}
+                >
+                  {clients.map(app => (
+                    <option key={app.clientId} value={app.clientId} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                      {app.label}
+                    </option>
+                  ))}
+                </OAuthSelect>
+              </OAuthField>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={openGoogle} disabled={!clientId || state === 'waiting'} style={primary}>{t('accountErrors.signInDialog.continueGoogle')}</button>
-              <button type="button" onClick={onCancel} style={{ ...primary, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+              <button
+                type="button"
+                onClick={openGoogle}
+                disabled={!canContinue}
+                style={{
+                  ...OAUTH_PRIMARY_BUTTON_STYLE,
+                  cursor: canContinue ? 'pointer' : 'not-allowed',
+                  opacity: canContinue ? 1 : 0.6,
+                }}
+              >
+                {t('accountErrors.signInDialog.continueGoogle')}
+              </button>
+              <button type="button" onClick={onCancel} style={OAUTH_SECONDARY_BUTTON_STYLE}>
                 {t('common.cancel')}
               </button>
             </div>

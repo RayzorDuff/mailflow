@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../utils/api.js';
 import MicrosoftDeviceCode, { SignInResult } from './MicrosoftDeviceCode.jsx';
+import { OAuthMessage } from './GoogleOAuthAppForm.jsx';
 import { REPAIR_FLAG } from '../utils/accountErrors.js';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -16,6 +17,7 @@ export default function SignInAgainDialog({ account, onClose, onSignedIn }) {
   // null | 'waiting' | 'success' | { result } | { signedInAs, expected } | { error }
   const [redirectState, setRedirectState] = useState(null);
   const [msRedirect, setMsRedirect] = useState(null); // null while unknown, then true or false
+  const [googleReplacement, setGoogleReplacement] = useState(null); // { clientId, label } | null
   const closeTimer = useRef(null);
   const dialogRef = useRef(null);
   const onSignedInRef = useRef(onSignedIn);
@@ -35,6 +37,20 @@ export default function SignInAgainDialog({ account, onClose, onSignedIn }) {
     return () => { cancelled = true; };
   }, [provider, account?.oauth_public_client]);
   const redirect = provider === 'google' || (provider === 'microsoft' && msRedirect === true);
+
+  // If an administrator configured a replacement Google application for this
+  // mailbox's current client, offer explicit user reauthorization to migrate.
+  useEffect(() => {
+    if (provider !== 'google' || !account?.id || typeof api.getGoogleAccountReplacement !== 'function') {
+      setGoogleReplacement(null);
+      return undefined;
+    }
+    let cancelled = false;
+    api.getGoogleAccountReplacement(account.id)
+      .then(d => { if (!cancelled) setGoogleReplacement(d?.replacement || null); })
+      .catch(() => { if (!cancelled) setGoogleReplacement(null); });
+    return () => { cancelled = true; };
+  }, [provider, account?.id]);
 
   useEffect(() => {
     if (!redirect) return undefined;
@@ -94,13 +110,18 @@ export default function SignInAgainDialog({ account, onClose, onSignedIn }) {
 
   if (!account) return null;
 
-  const openProvider = () => {
+  const openProvider = (replacementClientId = null) => {
     setRedirectState('waiting');
     try { sessionStorage.setItem(REPAIR_FLAG, account.id); } catch { /* storage unavailable */ }
     // A real anchor click, as for the first connection: window.open is intercepted by some
     // browser extensions.
+    const params = new URLSearchParams({ accountId: account.id });
+    if (provider === 'google' && replacementClientId) {
+      params.set('clientId', replacementClientId);
+      params.set('replaceClient', '1');
+    }
     const a = document.createElement('a');
-    a.href = `/oauth/${provider}?accountId=${encodeURIComponent(account.id)}`;
+    a.href = `/oauth/${provider}?${params}`;
     a.target = '_blank';
     a.rel = 'opener';
     document.body.appendChild(a);
@@ -161,14 +182,36 @@ export default function SignInAgainDialog({ account, onClose, onSignedIn }) {
               </div>
             ) : null}
             {!redirectState?.result && redirectState !== 'success' && (
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" onClick={onClose} style={{ ...button, background: 'transparent', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
-                  {t('common.cancel')}
-                </button>
-                <button type="button" onClick={openProvider} style={button}>
-                  {t(provider === 'google' ? 'accountErrors.signInDialog.continueGoogle' : 'msSignIn.continueMicrosoft')}
-                </button>
-              </div>
+              <>
+                {provider === 'google' && googleReplacement && (
+                  <OAuthMessage
+                    tone="warning"
+                    title={t('googleSignIn.replacementTitle')}
+                    style={{ marginBottom: 12 }}
+                  >
+                    {t('googleSignIn.replacementBody', { label: googleReplacement.label })}
+                  </OAuthMessage>
+                )}
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <button type="button" onClick={onClose} style={{ ...button, background: 'transparent', border: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
+                    {t('common.cancel')}
+                  </button>
+                  {provider === 'google' && googleReplacement ? (
+                    <>
+                      <button type="button" onClick={() => openProvider(null)} style={{ ...button, background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+                        {t('googleSignIn.keepCurrentApp')}
+                      </button>
+                      <button type="button" onClick={() => openProvider(googleReplacement.clientId)} style={button}>
+                        {t('googleSignIn.reauthorizeWith', { label: googleReplacement.label })}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => openProvider(null)} style={button}>
+                      {t(provider === 'google' ? 'accountErrors.signInDialog.continueGoogle' : 'msSignIn.continueMicrosoft')}
+                    </button>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}

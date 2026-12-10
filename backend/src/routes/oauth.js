@@ -10,7 +10,7 @@ import { redactEmail } from '../utils/redact.js';
 import { getMsConfig, getMsDeviceClient, msBuiltinAppEnabled, msRefreshClient, ownAppAdmitsPersonal } from '../services/microsoftOAuthClient.js';
 import { MAILFLOW_MS_CLIENT_ID } from '../services/microsoftBuiltinApp.js';
 import { createGoogleAuthorization, consumeGoogleAuthorization } from '../services/googleOAuthState.js';
-import { loadGoogleClients } from '../services/googleOAuthConfig.js';
+import { GOOGLE_CLIENTS_KEY, loadGoogleClients, resolveGoogleReplacement } from '../services/googleOAuthConfig.js';
 import { googleRefreshClient, selectGoogleClient } from '../services/googleOAuthClient.js';
 import { getGoogleConfig } from '../services/oauthEnv.js';
 import { classifyRefreshFailure, clearRefreshFailure, isPersonalMicrosoftAccount, noteFreshToken, terminalRefreshError } from '../services/accountErrorCode.js';
@@ -610,12 +610,22 @@ router.get('/google', async (req, res) => {
 
   const requested = req.query.clientId;
   if (requested !== undefined && typeof requested !== 'string') return res.status(400).json({ error: 'Invalid Google application' });
+  const replaceRequested = req.query.replaceClient === '1';
   const configs = await loadGoogleClients();
   const repairClientId = repair ? (repair.oauth_client_id ?? getGoogleConfig().clientId) : null;
-  if (repair && requested !== undefined && requested !== repairClientId) {
+  if (replaceRequested) {
+    if (!repair || !requested || requested === repairClientId) {
+      return res.status(400).json({ error: 'Replacement reauthorization requires an owned account and target Google application' });
+    }
+    const approved = await resolveGoogleReplacement(repairClientId);
+    if (!approved || approved.clientId !== requested) {
+      return res.status(400).json({ error: 'Selected Google application is not an approved replacement' });
+    }
+  } else if (repair && requested !== undefined && requested !== repairClientId) {
     return res.status(400).json({ error: 'Repair must use the original Google application' });
   }
-  const selected = selectGoogleClient(configs, repair ? repairClientId : (requested ?? getGoogleConfig().clientId), { forNewConnection: !repair });
+  const targetClientId = repair ? (replaceRequested ? requested : repairClientId) : (requested ?? getGoogleConfig().clientId);
+  const selected = selectGoogleClient(configs, targetClientId, { forNewConnection: !repair || replaceRequested });
   if (!selected) {
     return res.status(500).json({ error: 'Google OAuth not configured. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI in .env' });
   }
@@ -624,6 +634,7 @@ router.get('/google', async (req, res) => {
   await createGoogleAuthorization(oauthNonce, {
     userId: req.session.userId, sessionId: req.sessionID,
     clientId, redirectUri, repairAccountId: repair?.id ?? null,
+    replaceFromClientId: replaceRequested ? repairClientId : null,
   });
 
   const params = new URLSearchParams({
@@ -651,11 +662,11 @@ router.get('/google/callback', async (req, res) => {
   // and workers, including denial. Google state cannot authorize a Microsoft flow.
   const authorization = await consumeGoogleAuthorization(state, req.sessionID, req.session?.userId);
   if (!authorization) return res.redirect('/?oauth_error=Invalid+OAuth+state');
-  const { userId, clientId: initiatedClientId, redirectUri: initiatedRedirectUri, repairAccountId } = authorization;
+  const { userId, clientId: initiatedClientId, redirectUri: initiatedRedirectUri, repairAccountId, replaceFromClientId = null } = authorization;
   if (error) return res.redirect('/?oauth_error=Google+authorization+denied');
   if (typeof code !== 'string' || !code) return res.redirect('/?oauth_error=Missing+authorization+code');
 
-  const selected = selectGoogleClient(await loadGoogleClients(), initiatedClientId, { forNewConnection: !repairAccountId });
+  const selected = selectGoogleClient(await loadGoogleClients(), initiatedClientId, { forNewConnection: !repairAccountId || !!replaceFromClientId });
   if (!selected || initiatedRedirectUri !== selected.redirectUri) {
     return res.redirect('/?oauth_error=OAuth+configuration+changed+or+session+expired');
   }
@@ -680,7 +691,7 @@ router.get('/google/callback', async (req, res) => {
       throw new Error(tokens.error_description || tokens.error || 'Token exchange failed');
     }
 
-    const signedIn = await processGoogleTokens(userId, tokens, { clientId, repairAccountId });
+    const signedIn = await processGoogleTokens(userId, tokens, { clientId, repairAccountId, replaceFromClientId });
     // As for Microsoft: back once the mailbox has answered (bounded), with the outcome kept in
     // the session for the page to read.
     const report = await connectReportFor(signedIn, CALLBACK_CONNECT_WAIT_MS);
@@ -694,7 +705,7 @@ router.get('/google/callback', async (req, res) => {
 });
 
 // Shared: validate tokens, upsert account, connect IMAP.
-async function processGoogleTokens(userId, tokens, { clientId, repairAccountId = null }) {
+async function processGoogleTokens(userId, tokens, { clientId, repairAccountId = null, replaceFromClientId = null }) {
   const { access_token, refresh_token, expires_in, id_token } = tokens;
   const expiresInSecs = Number.isFinite(expires_in) && expires_in > 0 ? expires_in : 3600;
   const expiry = new Date(Date.now() + expiresInSecs * 1000);
@@ -729,7 +740,13 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
 
   // Same advisory-lock upsert as Microsoft: two callbacks racing for one mailbox
   // would otherwise both miss the SELECT and each INSERT a duplicate row.
+  // Acquire the shared Google-config advisory lock first so concurrent admin
+  // client edits/deletions wait for in-flight callbacks and vice versa.
   const account = await withTransaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock_shared(hashtext($1))', [GOOGLE_CLIENTS_KEY]);
+    const activeClient = selectGoogleClient(await loadGoogleClients(client), clientId, { forNewConnection: !repairAccountId || !!replaceFromClientId });
+    if (!activeClient) throw new Error('Google OAuth application is no longer available');
+
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
       [`oauth-account:${userId}:${email.toLowerCase()}`]);
 
@@ -745,8 +762,16 @@ async function processGoogleTokens(userId, tokens, { clientId, repairAccountId =
     }
 
     if (repairAccountId && existing.oauth_provider !== 'google') throw new Error('Account provider changed');
-    if (existing?.oauth_provider === 'google'
-        && (existing.oauth_client_id ?? getGoogleConfig().clientId) !== clientId) {
+    const existingClientId = existing?.oauth_provider === 'google' ? (existing.oauth_client_id ?? getGoogleConfig().clientId) : null;
+    if (replaceFromClientId) {
+      if (!repairAccountId || existing?.oauth_provider !== 'google' || existingClientId !== replaceFromClientId) {
+        throw new Error('Google account application changed; retry reauthorization');
+      }
+      const approved = await resolveGoogleReplacement(replaceFromClientId, client);
+      if (!approved || approved.clientId !== clientId) {
+        throw new Error('Selected Google application is no longer an approved replacement');
+      }
+    } else if (existing?.oauth_provider === 'google' && existingClientId !== clientId) {
       throw new Error('Reconnect using the original Google application');
     }
     if (existing?.managed_mailbox_id) throw new Error('Mailbox authentication is managed by an administrator');

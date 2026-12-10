@@ -56,6 +56,7 @@ const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { api } = await import('../utils/api.js');
 const GoogleSignIn = (await import('./GoogleSignIn.jsx')).default;
+const SignInAgainDialog = (await import('./SignInAgainDialog.jsx')).default;
 let root;
 afterEach(async () => { if (root) await React.act(async () => root.unmount()); root = null; });
 const button = text => [...document.querySelectorAll('button')].find(b => b.textContent === text);
@@ -99,5 +100,29 @@ describe('Google application selection', () => {
     api.getGoogleClients = async () => [];
     await render(); assert.ok(button('common.retry'));
     assert.equal(button('accountErrors.signInDialog.continueGoogle').disabled, true);
+  });
+  test('SignInAgainDialog offers explicit replacement reauthorization when configured by admin', async () => {
+    api.getGoogleAccountReplacement = async () => ({
+      currentLabel: 'Legacy Workspace',
+      replacement: { clientId: 'replacement-client', label: 'New Workspace' },
+    });
+    await React.act(async () => {
+      root = createRoot(document.getElementById('root'));
+      root.render(React.createElement(SignInAgainDialog, {
+        account: { id: '22222222-2222-4222-8222-222222222222', email_address: 'member@example.invalid', oauth_provider: 'google' },
+        onClose: () => {},
+      }));
+    });
+    await React.act(async () => {});
+    assert.ok(document.body.textContent.includes('googleSignIn.replacementTitle'));
+    let destination;
+    const original = window.HTMLAnchorElement.prototype.click;
+    window.HTMLAnchorElement.prototype.click = function () { destination = new URL(this.href); };
+    try { await click(button('googleSignIn.reauthorizeWith')); }
+    finally { window.HTMLAnchorElement.prototype.click = original; }
+    assert.equal(destination.pathname, '/oauth/google');
+    assert.equal(destination.searchParams.get('accountId'), '22222222-2222-4222-8222-222222222222');
+    assert.equal(destination.searchParams.get('clientId'), 'replacement-client');
+    assert.equal(destination.searchParams.get('replaceClient'), '1');
   });
 });

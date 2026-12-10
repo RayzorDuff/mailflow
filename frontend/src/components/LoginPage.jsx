@@ -127,30 +127,30 @@ export default function LoginPage() {
       let data;
       if (mode === 'login') {
         data = await api.login(username, password);
-        if (data.requiresTOTP) {
-          setDeviceTrustAvailable(data.deviceTrustAvailable || false);
-          setTotpRequired(true);
-          setLoading(false);
-          return;
-        }
-        if (data.requiresEmailOTP) {
-          setDeviceTrustAvailable(data.deviceTrustAvailable || false);
-          setEmailHint(data.emailHint || '');
-          setEmailSendFailed(data.emailSendFailed === true);
-          setEmailOtpRequired(true);
-          setLoading(false);
-          return;
-        }
-        if (data.requiresMFAEnrollment) {
-          setEnrollStep('intro');
-          setEnrollCode('');
-          setEnrollData(null);
-          setMfaEnrollRequired(true);
-          setLoading(false);
-          return;
-        }
       } else {
         data = await api.register(username, password, inviteToken || undefined);
+      }
+      if (data.requiresTOTP) {
+        setDeviceTrustAvailable(data.deviceTrustAvailable || false);
+        setTotpRequired(true);
+        setLoading(false);
+        return;
+      }
+      if (data.requiresEmailOTP) {
+        setDeviceTrustAvailable(data.deviceTrustAvailable || false);
+        setEmailHint(data.emailHint || '');
+        setEmailSendFailed(data.emailSendFailed === true);
+        setEmailOtpRequired(true);
+        setLoading(false);
+        return;
+      }
+      if (data.requiresMFAEnrollment) {
+        setEnrollStep('intro');
+        setEnrollCode('');
+        setEnrollData(null);
+        setMfaEnrollRequired(true);
+        setLoading(false);
+        return;
       }
       setUser(data.user);
       await loadPreferences();

@@ -1,4 +1,5 @@
-FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
+ARG NODE_BASE=node:22-alpine
+FROM --platform=$BUILDPLATFORM ${NODE_BASE} AS deps
 
 WORKDIR /app
 
@@ -8,7 +9,7 @@ COPY backend/package.json backend/package-lock.json ./
 ARG TARGETARCH
 RUN npm ci --omit=dev --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)"
 
-FROM node:22-alpine AS runtime
+FROM ${NODE_BASE} AS runtime
 
 WORKDIR /app
 

@@ -24,7 +24,7 @@ window.fetch = async (url, opts = {}) => {
   else if (path === '/api/admin/oidc') value = { providers: [] };
   else if (path === '/api/admin/settings') value = { settings: { registration_open: 'false' } };
   else if (path === '/api/admin/system-email') value = { config: null };
-  else if (path === '/api/admin/machine-credentials') value = { enabled: true, reauth: 'password', scopes: ['mailboxes:create', 'mailboxes:status', 'mailboxes:rotate', 'mailboxes:revoke'], expiryChoices: [1, 7, 30, 90], clients: [] };
+  else if (path === '/api/admin/machine-credentials') value = { enabled: true, reauth: 'password', scopes: ['mailboxes:create', 'mailboxes:status', 'mailboxes:rotate', 'mailboxes:revoke'], expiryChoices: [1, 7, 30, 90], clients: [{ id: '33333333-3333-4333-8333-333333333333', name: 'Synthetic provisioning tool', scopes: ['mailboxes:status'], targets: [{ userId: user.id }], assignmentIds: [rows[0].id], credentials: [{ id: '44444444-4444-4444-8444-444444444444', expires_at: '2027-01-01T00:00:00Z' }] }] };
   else if (path === '/api/admin/cleanup/policy') value = { policy: {} };
   else if (opts.method && opts.method !== 'GET') throw new Error('Mutations are disabled in this visual fixture');
   return new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } });

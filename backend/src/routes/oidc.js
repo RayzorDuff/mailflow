@@ -1,3 +1,4 @@
+import { attachManagedMailboxes } from '../services/managedMailboxes.js';
 import { randomBytes, createHash } from 'crypto';
 import { request as httpsRequest } from 'https';
 import { request as httpRequest } from 'http';
@@ -221,6 +222,7 @@ async function finishSsoLogin(req, res, client, user, provider, idToken) {
   req.session.isAdmin = user.is_admin;
   rememberOidcSession(req, provider.id, idToken);
   await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
+  await attachManagedMailboxes(user.id);
   imapManager.connectAllForUser(user.id);
   logAuthEvent('sso_login', { username: user.username, userId: user.id, ip: req.ip, success: true });
   return res.redirect('/?oidc_success=login');

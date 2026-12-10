@@ -1,3 +1,4 @@
+import ManagedMailboxesPanel from './ManagedMailboxesPanel.jsx';
 import { useCallback, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../store/index.js';
@@ -123,6 +124,7 @@ function AccountForm({ initial, onSave, onCancel, prefill, onMicrosoftSignIn, on
   const { categorizationEnabled } = useStore();
 
   const isEdit = !!initial?.id;
+  const managed = isEdit && !!initial?.managed_mailbox_id;
   const signedInWith = isEdit && OAUTH_PROVIDERS.has(initial?.oauth_provider) ? initial.oauth_provider : null;
   const [form, setForm] = useState(() => initial || {
     name: '', email_address: prefill?.email || '', color: '#6366f1', protocol: 'imap',
@@ -214,7 +216,7 @@ function AccountForm({ initial, onSave, onCancel, prefill, onMicrosoftSignIn, on
 
   const handleSubmit = async () => {
     // The login and server of a signed-in account are hidden and not editable: not required.
-    if (!form.email_address || (!signedInWith && (!form.auth_user || !form.imap_host))) {
+    if (!form.email_address || (!signedInWith && !managed && (!form.auth_user || !form.imap_host))) {
       setError(t('admin.accounts.errorRequired'));
       return;
     }
@@ -356,7 +358,8 @@ function AccountForm({ initial, onSave, onCancel, prefill, onMicrosoftSignIn, on
           </Field>
         </div>
       )}
-      {signedInWith ? null : (<>
+      {managed && <p role="note">{t('admin.managedMailboxes.userNotice')}</p>}
+      {signedInWith || managed ? null : (<>
       <div style={{ height: 1, background: 'var(--border-subtle)', margin: '16px 0' }} />
       <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 10, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
         {t('admin.accounts.imapSection')}
@@ -839,6 +842,7 @@ function AccountsTab() {
     const updates = { name: form.name, sender_name: form.sender_name || null, color: form.color, icon: form.icon || null, imap_host: form.imap_host, imap_port: form.imap_port, imap_skip_tls_verify: !!form.imap_skip_tls_verify, smtp_host: form.smtp_host, smtp_port: form.smtp_port, smtp_tls: form.smtp_tls, signature: form.signature || null, categorization_enabled: !!form.categorization_enabled, antispam_enabled: !!form.antispam_enabled, trusted_authserv_id: (form.trusted_authserv_id || '').trim() || null, include_in_unified_inbox: form.include_in_unified_inbox !== false };
     Object.assign(updates, autoRecipientFields(form), { signature_enabled: form.signature_enabled !== false });
     if (form.auth_pass) updates.auth_pass = form.auth_pass;
+    if (editTarget.managed_mailbox_id) for (const field of [...OAUTH_OWNED_FIELDS, 'auth_user']) delete updates[field];
     if (OAUTH_PROVIDERS.has(editTarget.oauth_provider)) {
       // Sent only when it changed: a new login reconnects the account, and a cosmetic save
       // (color, signature) must not. Left empty, it means the account's own address.
@@ -1382,7 +1386,7 @@ function AccountsTab() {
             </div>
             <div style={{ flex: '1 1 150px', minWidth: 140 }}>
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {account.name}
+                {account.name}{account.managed_mailbox_id && <small> — {t('admin.managedMailboxes.managed')}</small>}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {account.email_address}
@@ -1438,12 +1442,12 @@ function AccountsTab() {
                   <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
               </IconBtn>
-              <IconBtn onClick={() => handleDelete(account.id)} title={t('common.remove')} danger>
+              {!account.managed_mailbox_id && <IconBtn onClick={() => handleDelete(account.id)} title={t('common.remove')} danger>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="3 6 5 6 21 6"/>
                   <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
                 </svg>
-              </IconBtn>
+              </IconBtn>}
             </div>
           </div>
 
@@ -5314,12 +5318,15 @@ function SystemEmailSection() {
 // ─── Users Tab ────────────────────────────────────────────────────────────────
 function UsersTab() {
   const { t } = useTranslation();
-  return (
-    <SubTabs tabs={[
+  const [confirmation, setConfirmation] = useState(null);
+  return (<>
+    <SubTabs scrollable tabs={[
       { id: 'users', label: t('admin.systemEmail.tabUsers'), content: <UsersAndInvitesPanel /> },
+      { id: 'managed', label: t('admin.managedMailboxes.title'), content: <ManagedMailboxesPanel requestConfirmation={setConfirmation} /> },
       { id: 'systememail', label: t('admin.systemEmail.tabEmail'), content: <SystemEmailSection /> },
     ]} />
-  );
+    <ConfirmOverlay keyboard dialog={confirmation} onClose={() => setConfirmation(null)} />
+  </>);
 }
 
 // An admin adds a user with a username and password, for someone they set up themselves rather than
@@ -6318,10 +6325,32 @@ function NotificationsTab() {
 }
 
 // ─── Shared confirm overlay (replaces window.confirm everywhere) ──────────────
-function ConfirmOverlay({ dialog, onClose }) {
+function ConfirmOverlay({ dialog, onClose, keyboard = false }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const dialogRef = useRef(null), closeRef = useRef(onClose), busyRef = useRef(busy);
+  closeRef.current = onClose; busyRef.current = busy;
+  // Provisioning confirmations follow SignInAgainDialog's focus convention.
+  useEffect(() => {
+    if (!keyboard || !dialog) return;
+    const previous = document.activeElement;
+    const buttons = () => [...(dialogRef.current?.querySelectorAll('button:not([disabled])') || [])];
+    (buttons()[0] || dialogRef.current)?.focus();
+    const onKey = event => {
+      if (event.key === 'Escape') { event.preventDefault(); if (!busyRef.current) closeRef.current(); return; }
+      if (event.key !== 'Tab') return;
+      const items = buttons();
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0], last = items[items.length - 1];
+      const inside = dialogRef.current?.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || !inside)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !inside)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (previous?.isConnected) previous.focus(); };
+  }, [dialog, keyboard]);
 
   // Clear transient state whenever a different dialog is opened, so a previous
   // failure never leaks into the next confirmation.
@@ -6357,7 +6386,7 @@ function ConfirmOverlay({ dialog, onClose }) {
       padding: 24,
       animation: 'backdrop-enter var(--motion-fast) var(--ease-standard) both',
     }} onClick={busy ? undefined : onClose}>
-      <div style={{
+      <div ref={dialogRef} role={keyboard ? 'dialog' : undefined} aria-modal={keyboard ? true : undefined} aria-label={keyboard ? dialog.title : undefined} tabIndex={keyboard ? -1 : undefined} style={{
         background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)',
         borderRadius: 12, padding: '24px 24px 20px', maxWidth: 360, width: '100%',
         boxShadow: 'var(--shadow-modal)',
@@ -6478,12 +6507,13 @@ function LanguageTab() {
 }
 
 // ─── Sub-tab navigator (reusable within a top-level tab panel) ───────────────
-function SubTabs({ tabs, initialTab }) {
+function SubTabs({ tabs, initialTab, scrollable = false }) {
   const [active, setActive] = useState(initialTab || tabs[0].id);
   return (
     <div>
       <div style={{
         display: 'flex', gap: 0,
+        ...(scrollable ? { overflowX: 'auto', maxWidth: '100%' } : {}),
         borderBottom: '1px solid var(--border-subtle)',
         marginBottom: 28,
       }}>

@@ -1,3 +1,4 @@
+import { MANAGED_CONNECTION_FIELDS } from '../services/managedMailboxes.js';
 import { publicFolderCounts } from '../services/folderStatus.js';
 import { Router } from 'express';
 import { query } from '../services/db.js';
@@ -14,7 +15,10 @@ import { isUuid, uuidParam } from '../utils/uuid.js';
 import { normalizeAddressList } from '../utils/addressList.js';
 import { reportConnect } from '../services/connectReport.js';
 import { findOwnedAccount, findOwnedAlias } from '../services/ownership.js';
-import { NEXT_ACCOUNT_SORT_ORDER, setAccountOrder } from '../services/accountOrder.js';
+import { setAccountOrder } from '../services/accountOrder.js';
+import { insertPasswordMailbox } from '../services/passwordMailbox.js';
+import { ALLOWED_IMAP_PORTS, ALLOWED_SMTP_PORTS, validatePort, hasHeaderInjectionChars, normalizeAccountIcon, validatePasswordMailbox } from '../services/passwordMailboxValidation.js';
+export { normalizeAccountIcon };
 
 // Serialize an account's reconnect triggers so a rapid settings change (e.g. a
 // gtd_enabled double-toggle) can't fire two overlapping disconnect→connect chains —
@@ -22,57 +26,18 @@ import { NEXT_ACCOUNT_SORT_ORDER, setAccountOrder } from '../services/accountOrd
 // tick armed inconsistently with the final DB value. Queued per account id.
 const reconnectQueue = createKeyedSerializer();
 
-const ALLOWED_IMAP_PORTS = new Set([143, 993]);
-const ALLOWED_SMTP_PORTS = new Set([465, 587]);
-
-function validatePort(port, allowed) {
-  const n = Number(port);
-  if (!Number.isInteger(n) || n < 1 || n > 65535) {
-    return `Port ${port} is not a valid port number`;
-  }
-  // When private/local hosts are explicitly allowed (e.g. Proton Mail Bridge on 1143/1025),
-  // skip the whitelist — the operator has already opted into unrestricted host access.
-  if (process.env.ALLOW_PRIVATE_IMAP_HOSTS === 'true') return null;
-  if (!allowed.has(n)) {
-    return `Port ${port} is not allowed. Allowed: ${[...allowed].join(', ')}`;
-  }
-  return null;
-}
-
-// Reject strings that contain characters that could inject extra email headers.
-function hasHeaderInjectionChars(str) {
-  return typeof str === 'string' && /[\r\n\0]/.test(str);
-}
-
 const router = Router();
 router.use(requireAuth);
 // Reject malformed UUID path params with a 400 before they reach a uuid-typed query (else the
 // Postgres cast error surfaces as a 500). Every :id/:aliasId in this router is a UUID.
 // A mailbox's icon (#376): exactly one emoji (a flag, a keycap or a joined sequence such as a
 // family counts as one), or none. Returns { value } with null for none, or { error }.
-const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' });
-// The whole of it must be one emoji sequence: a flag (two regional indicators), a keycap, a tag
-// flag (Scotland), or an emoji with an optional skin tone, joined (ZWJ) to more of the same. Only
-// a grapheme count let in an emoji under a pile of combining marks, a letter keycap, invisible tag
-// characters and plain text symbols such as ©.
-const EMOJI = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?!\p{Regional_Indicator})(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)$/u;
-export function normalizeAccountIcon(icon) {
-  if (icon === null || icon === undefined) return { value: null };
-  if (typeof icon !== 'string') return { error: 'icon must be a string' };
-  const value = icon.trim();
-  if (!value) return { value: null };
-  if (value.length > 32 || [...GRAPHEMES.segment(value)].length !== 1 || !EMOJI.test(value)) {
-    return { error: 'icon must be a single emoji' };
-  }
-  return { value };
-}
-
 router.param('id', uuidParam('id'));
 router.param('aliasId', uuidParam('aliasId'));
 
 // Fields safe to return to the client, and the GET list's columns. Excludes credentials and tokens.
 export const SAFE_FIELDS = [
-  'id', 'name', 'sender_name', 'email_address', 'color', 'icon', 'protocol',
+  'managed_mailbox_id', 'id', 'name', 'sender_name', 'email_address', 'color', 'icon', 'protocol',
   'imap_host', 'imap_port', 'imap_tls', 'imap_skip_tls_verify',
   'smtp_host', 'smtp_port', 'smtp_tls',
   'auth_user', 'smtp_auth_user', 'oauth_provider', 'oauth_public_client', 'enabled',
@@ -166,47 +131,16 @@ router.post('/', async (req, res) => {
   // Google accounts are created only by the sign-in flows in routes/oauth.js, which check the
   // provider's identity token. A crafted request here makes a plain password account.
 
-  if (!name || !email_address) return res.status(400).json({ error: 'Name and email required' });
-  const { value: iconValue, error: iconError } = normalizeAccountIcon(icon);
-  if (iconError) return res.status(400).json({ error: iconError });
-  if (typeof signature_enabled !== 'boolean') return res.status(400).json({ error: 'signature_enabled must be a boolean' });
-  if (hasHeaderInjectionChars(name) || hasHeaderInjectionChars(email_address)) {
-    return res.status(400).json({ error: 'Name and email address cannot contain control characters' });
-  }
-  if (sender_name && hasHeaderInjectionChars(sender_name)) {
-    return res.status(400).json({ error: 'Sender name cannot contain control characters' });
-  }
-
-  const policy = await getConnectionPolicy();
-
-  if (imap_host) {
-    const err = (await validateHost(imap_host, { allowPrivate: policy.allowPrivateHosts }))
-      || (!policy.allowNonstandardPorts && validatePort(imap_port, ALLOWED_IMAP_PORTS));
-    if (err) return res.status(400).json({ error: `IMAP: ${err}` });
-  }
-  if (smtp_host) {
-    const err = (await validateHost(smtp_host, { allowPrivate: policy.allowPrivateHosts }))
-      || (!policy.allowNonstandardPorts && validatePort(smtp_port, ALLOWED_SMTP_PORTS));
-    if (err) return res.status(400).json({ error: `SMTP: ${err}` });
-  }
+  const { iconValue, error } = await validatePasswordMailbox({ name, email_address, icon, signature_enabled, sender_name, imap_host, imap_port, smtp_host, smtp_port });
+  if (error) return res.status(400).json({ error });
 
   try {
-    const result = await query(`
-      INSERT INTO email_accounts (
-        user_id, name, sender_name, email_address, color, protocol,
-        imap_host, imap_port, imap_tls, imap_skip_tls_verify, smtp_host, smtp_port, smtp_tls,
-        auth_user, auth_pass, smtp_auth_user, smtp_auth_pass,
-        signature, signature_enabled, icon, sort_order
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,${NEXT_ACCOUNT_SORT_ORDER})
-      RETURNING *
-    `, [
-      req.session.userId, name, sender_name || null, email_address, color, protocol,
-      imap_host, imap_port, Number(imap_port) % 1000 === 993, !!imap_skip_tls_verify, smtp_host, smtp_port, smtp_tls,
-      auth_user, encrypt(auth_pass), smtp_auth_user || null, encrypt(smtp_auth_pass) || null,
-      sanitizeSignature(signature) || null, signature_enabled !== false, iconValue
-    ]);
-
-    const account = result.rows[0];
+    const account = await insertPasswordMailbox(req.session.userId, {
+      name, sender_name, email_address, color, protocol,
+      imap_host, imap_port, imap_skip_tls_verify, smtp_host, smtp_port, smtp_tls,
+      auth_user, auth_pass, smtp_auth_user, smtp_auth_pass,
+      signature, signature_enabled, iconValue,
+    });
 
     // Immediately try to connect — needs full credentials from DB row
     if (protocol === 'imap') {
@@ -252,8 +186,9 @@ router.put('/:id', async (req, res) => {
   const updates = { ...req.body };
 
   // Verify ownership.
-  const owned = await findOwnedAccount(req.session.userId, id, { columns: 'id, oauth_provider' });
+  const owned = await findOwnedAccount(req.session.userId, id, { columns: 'id, oauth_provider, managed_mailbox_id' });
   if (!owned) return res.status(404).json({ error: 'Account not found' });
+  if (owned.managed_mailbox_id) for (const field of MANAGED_CONNECTION_FIELDS) delete updates[field];
   if (owned.oauth_provider) {
     for (const field of OAUTH_OWNED_FIELDS) delete updates[field];
     // An empty mailbox is not a login: ignored, the stored one stays.
@@ -436,7 +371,9 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    if (!(await findOwnedAccount(req.session.userId, id, { columns: 'id' }))) return res.status(404).json({ error: 'Account not found' });
+    const account = await findOwnedAccount(req.session.userId, id, { columns: 'id, managed_mailbox_id' });
+    if (!account) return res.status(404).json({ error: 'Account not found' });
+    if (account.managed_mailbox_id) return res.status(403).json({ error: 'This mailbox is managed by an administrator' });
 
     // Delete from DB first (cascades to messages and folders immediately).
     // Disconnect IMAP afterward — fire-and-forget so a slow server logout

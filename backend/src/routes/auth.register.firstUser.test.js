@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 // FIRST_USER_REGISTRATION=false: where admins come from single sign-on, the first visitor to
 // register must not become admin, and must not get past the registration settings either.
+vi.mock('../services/managedMailboxes.js', () => ({ attachManagedMailboxes: vi.fn(async () => {}), hasManagedMailboxTarget: vi.fn(async () => false) }));
 vi.mock('../services/db.js', () => ({ query: vi.fn(), pool: { connect: vi.fn() } }));
 vi.mock('../index.js', () => ({ imapManager: { connectAllForUser: vi.fn() } }));
 vi.mock('../services/encryption.js', () => ({ decrypt: value => value, encrypt: value => value }));

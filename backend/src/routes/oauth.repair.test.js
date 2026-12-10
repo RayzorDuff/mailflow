@@ -388,7 +388,7 @@ describe('repairing an account by signing in again', () => {
     const cb = await realFetch(`${base}/oauth/google/callback?code=c&state=${session.oauthNonce}`, { redirect: 'manual' });
     expect(cb.headers.get('location')).toBe('/?oauth_success=google&oauth_result=1');
     const [[sql]] = txOwnershipCheck('22222222-2222-4222-8222-222222222222');
-    expect(sql).toBe('SELECT id, email_address, oauth_provider, oauth_client_id FROM email_accounts WHERE id = $1 AND user_id = $2 FOR UPDATE');
+    expect(sql).toBe('SELECT id, email_address, oauth_provider, oauth_client_id, managed_mailbox_id FROM email_accounts WHERE id = $1 AND user_id = $2 FOR UPDATE');
   });
 
   it('re-checks a Microsoft repair\'s account inside the sign-in transaction', async () => {

@@ -773,3 +773,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please don't open a p
 - IMAP/SMTP credentials are stored at rest in the database (standard for webmail clients — protect access to your server and database volume accordingly)
 - Responses set a strict `Content-Security-Policy`, clickjacking protection via `X-Frame-Options`, and a restrictive `Referrer-Policy`
 - Email HTML is sanitized before rendering, including stripping external `url()` references from CSS style blocks to prevent tracking
+
+## Managed mailboxes
+
+For administrator-prepared individual IMAP/SMTP accounts, see [Managed mailboxes](docs/managed-mailboxes.md).
+
+See [administrative machine provisioning](docs/admin-machine-provisioning.md) for optional scoped external mailbox lifecycle access.

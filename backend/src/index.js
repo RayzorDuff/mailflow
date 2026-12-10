@@ -1,3 +1,4 @@
+import adminMachineCredentialRoutes from './routes/adminMachineCredentials.js';
 import managedMailboxRoutes from './routes/managedMailboxes.js';
 import express from 'express';
 import 'express-async-errors'; // route a rejected async handler to the error middleware (Express 4 doesn't)
@@ -170,6 +171,7 @@ app.use('/api/mail', draftRoutes);
 app.use('/api/mail', scheduledRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/admin/backup', backupRoutes);
+app.use('/api/admin/machine-credentials', adminMachineCredentialRoutes);
 app.use('/api/admin/managed-mailboxes', managedMailboxRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/totp', totpRoutes);

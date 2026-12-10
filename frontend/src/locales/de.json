@@ -2210,6 +2210,24 @@
       "mutationError": "Die Änderung konnte nicht bestätigt werden. Aktualisieren Sie den Status vor einem erneuten Versuch.",
       "mutationSaved": "Änderung gespeichert. Aktualisieren Sie den Status vor weiteren Änderungen."
     },
+    "machineCredentials": {
+      "title": "Zugangsdaten für automatisierte Bereitstellung",
+      "description": "Erlauben Sie vertrauenswürdigen Werkzeugen die Verwaltung ausdrücklich freigegebener einzelner Postfächer. Kein Zugriff auf Nachrichteninhalte oder persönliche Konten.",
+      "enabled": "Maschinen-API aktiviert",
+      "disabled": "Maschinen-API deaktiviert",
+      "enable": "Mit erneuter Bestätigung aktivieren",
+      "disable": "Deaktivieren und alle Zugangsdaten widerrufen",
+      "grantsNotice": "Wählen Sie genaue Empfänger neuer Zuweisungen und bestimmte bestehende Zuweisungen. Andere Zuweisungen dieser Benutzer werden nicht freigegeben.",
+      "none": "Kein Anbieter ausgewählt",
+      "existingAssignments": "Berechtigungen für bestehende Zuweisungen",
+      "clients": "Bereitstellungsclients",
+      "recipientGrants": "Empfängerberechtigungen",
+      "replace": "Zugangsdaten mit erneuter Bestätigung ersetzen",
+      "revokeClient": "Client-Zugangsdaten widerrufen",
+      "revokeNotice": "Alle Zugangsdaten dieses Clients widerrufen? Postfachzuweisungen und zwischengespeicherte Nachrichten bleiben erhalten. Dieser Client kann nicht erneut aktiviert werden.",
+      "loadError": "Bereitstellungsclients konnten nicht geladen werden. Aktualisieren Sie vor Änderungen erneut.",
+      "disableNotice": "Maschinen-API deaktivieren und alle Client-Zugangsdaten widerrufen? Postfachzuweisungen und zwischengespeicherte Nachrichten bleiben erhalten."
+    },
     "adminOnly": {
       "badge": "Admin",
       "hint": "Nur Admins sehen dies. Es gilt für alle auf diesem Server."

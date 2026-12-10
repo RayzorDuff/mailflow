@@ -2210,6 +2210,24 @@
       "mutationError": "Não foi possível confirmar a alteração. Atualize o estado antes de tentar novamente.",
       "mutationSaved": "Alteração salva. Atualize o estado antes de outra alteração."
     },
+    "machineCredentials": {
+      "title": "Credenciais de provisionamento automático",
+      "description": "Permita que ferramentas confiáveis gerenciem caixas individuais explicitamente autorizadas. Sem acesso ao conteúdo de mensagens ou a contas pessoais.",
+      "enabled": "API de máquina ativada",
+      "disabled": "API de máquina desativada",
+      "enable": "Ativar com nova confirmação",
+      "disable": "Desativar e revogar todas as credenciais",
+      "grantsNotice": "Selecione destinatários exatos para novas atribuições e atribuições existentes específicas. Nenhum acesso é concedido a outras atribuições desses usuários.",
+      "none": "Nenhum provedor selecionado",
+      "existingAssignments": "Permissões de atribuições existentes",
+      "clients": "Clientes de provisionamento",
+      "recipientGrants": "Permissões de destinatários",
+      "replace": "Substituir credencial com nova confirmação",
+      "revokeClient": "Revogar credenciais do cliente",
+      "revokeNotice": "Revogar todas as credenciais deste cliente? As atribuições de caixas e suas mensagens em cache são preservadas. Este cliente não poderá ser reativado.",
+      "loadError": "Não foi possível carregar os clientes de provisionamento. Atualize antes de alterar.",
+      "disableNotice": "Desativar a API de máquina e revogar todas as credenciais de clientes? As caixas atribuídas e as mensagens em cache serão preservadas."
+    },
     "adminOnly": {
       "badge": "Admin",
       "hint": "Só administradores veem isto. Vale para todos neste servidor."

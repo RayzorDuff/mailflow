@@ -2210,6 +2210,24 @@
       "mutationError": "La modification n’a pas pu être confirmée. Actualisez l’état avant de réessayer.",
       "mutationSaved": "Modification enregistrée. Actualisez l’état avant toute autre modification."
     },
+    "machineCredentials": {
+      "title": "Identifiants de provisionnement automatisé",
+      "description": "Autorisez des outils de confiance à gérer des boîtes individuelles explicitement attribuées. Aucun accès au contenu des messages ni aux comptes personnels.",
+      "enabled": "API machine activée",
+      "disabled": "API machine désactivée",
+      "enable": "Activer avec une nouvelle confirmation",
+      "disable": "Désactiver et révoquer tous les identifiants",
+      "grantsNotice": "Sélectionnez les destinataires exacts des nouvelles attributions et les attributions existantes précises. Aucun accès aux autres attributions de ces utilisateurs n’est accordé.",
+      "none": "Aucun fournisseur sélectionné",
+      "existingAssignments": "Droits sur les attributions existantes",
+      "clients": "Clients de provisionnement",
+      "recipientGrants": "Droits sur les destinataires",
+      "replace": "Remplacer l’identifiant avec une nouvelle confirmation",
+      "revokeClient": "Révoquer les identifiants du client",
+      "revokeNotice": "Révoquer tous les identifiants de ce client ? Les attributions de boîtes et leur courrier en cache sont conservés. Ce client ne pourra pas être réactivé.",
+      "loadError": "Impossible de charger les clients de provisionnement. Actualisez avant toute modification.",
+      "disableNotice": "Désactiver l’API machine et révoquer tous les identifiants clients ? Les boîtes attribuées et les messages en cache sont conservés."
+    },
     "adminOnly": {
       "badge": "Admin",
       "hint": "Seuls les administrateurs voient ceci. Le réglage s'applique à tous les utilisateurs de ce serveur."

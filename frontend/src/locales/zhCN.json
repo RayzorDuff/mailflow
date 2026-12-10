@@ -2210,6 +2210,24 @@
       "mutationError": "无法确认更改。再次尝试之前请刷新状态。",
       "mutationSaved": "更改已保存。进行其他更改之前请刷新状态。"
     },
+    "machineCredentials": {
+      "title": "自动配置凭据",
+      "description": "允许可信工具管理明确授权的独立邮箱。无法访问邮件内容或个人账户。",
+      "enabled": "机器 API 已启用",
+      "disabled": "机器 API 已禁用",
+      "enable": "重新验证后启用",
+      "disable": "禁用并撤销所有凭据",
+      "grantsNotice": "选择新分配的确切收件人和指定的现有分配。不会授予访问这些用户其他分配的权限。",
+      "none": "未选择提供商",
+      "existingAssignments": "现有分配授权",
+      "clients": "配置客户端",
+      "recipientGrants": "收件人授权",
+      "replace": "重新验证后替换凭据",
+      "revokeClient": "撤销客户端凭据",
+      "revokeNotice": "是否撤销此客户端的所有凭据？邮箱分配及其缓存邮件将保留。此客户端无法重新启用。",
+      "loadError": "无法加载配置客户端。更改之前请刷新重试。",
+      "disableNotice": "禁用机器 API 并撤销所有客户端凭据？邮箱分配和缓存邮件将保留。"
+    },
     "adminOnly": {
       "badge": "管理员",
       "hint": "仅管理员可见。此设置适用于该服务器上的所有人。"

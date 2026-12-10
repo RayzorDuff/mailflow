@@ -1025,6 +1025,18 @@ export default function LoginPage() {
             </button>
           </p>
         )}
+
+        <p style={{ textAlign: 'center', marginTop: 18, fontSize: 11.5, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
+          MailFlow (RootedOps Downstream) · AGPL-3.0 ·{' '}
+          <a
+            href="https://github.com/RayzorDuff/mailflow"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--text-secondary)', textDecoration: 'underline' }}
+          >
+            Corresponding source
+          </a>
+        </p>
       </div>
     </div>
   );

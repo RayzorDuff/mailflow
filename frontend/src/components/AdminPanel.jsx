@@ -6591,15 +6591,24 @@ function AboutTab() {
   }, []);
 
   const feSha = import.meta.env.VITE_BUILD_SHA || 'dev';
+  const upstreamBase = info?.upstreamVersion
+    ? `${info.upstreamVersion}${info.upstreamSha ? ` (${info.upstreamSha.slice(0, 8)})` : ''}`
+    : null;
+  const sourceHref = info?.sourceUrl || 'https://github.com/RayzorDuff/mailflow';
+  const issuesHref = info?.issuesUrl || 'https://github.com/RayzorDuff/mailflow/issues';
+  const upstreamHref = info?.upstreamUrl || 'https://github.com/maathimself/mailflow';
   const infoRows = [
     [t('admin.about.version'),       info ? info.version : '…'],
+    ...(upstreamBase ? [['Upstream base', upstreamBase]] : []),
     [t('admin.about.backendBuild'),  info ? info.sha     : '…'],
     [t('admin.about.frontendBuild'), feSha],
-    [t('admin.about.license'),       'AGPL-3.0'],
+    [t('admin.about.license'),       info?.license || 'AGPL-3.0'],
   ];
   const generalRows = [
+    [t('admin.about.sourceCode'), sourceHref],
+    ['Downstream issues',         issuesHref],
+    ['Upstream MailFlow',         upstreamHref],
     [t('admin.about.website'),    'https://mailflow.sh'],
-    [t('admin.about.sourceCode'), 'https://github.com/maathimself/mailflow'],
   ];
   const supportRows = [
     [t('admin.about.kofi'),           'https://ko-fi.com/mailflow'],
@@ -6614,12 +6623,21 @@ function AboutTab() {
   });
 
   return (
-    <div style={{ maxWidth: 420 }}>
-      <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-        MailFlow
+    <div style={{ maxWidth: 460 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
+        <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)' }}>
+          MailFlow
+        </span>
+        <span style={{
+          fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999,
+          background: 'var(--bg-tertiary)', color: 'var(--text-secondary)',
+          border: '1px solid var(--border-subtle)',
+        }}>
+          RootedOps Downstream
+        </span>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 24 }}>
-        {t('admin.about.subtitle')}
+      <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 20 }}>
+        {t('admin.about.subtitle')} Independent AGPL-3.0 downstream build — not an official upstream MailFlow release.
       </div>
       <div style={{ borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border-subtle)', marginBottom: 12 }}>
         {infoRows.map(([label, value], i) => (

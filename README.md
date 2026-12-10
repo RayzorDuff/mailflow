@@ -13,6 +13,9 @@
   <a href="https://mailflow.sh/#roadmap">Roadmap</a>
 </p>
 
+> [!NOTE]
+> **Downstream Distribution (`4.5.3-rootedops.1`)** — This branch (`downstream/rootedops` in `RayzorDuff/mailflow`) is an independently maintained, AGPL-3.0 downstream distribution based on upstream MailFlow 4.5.3 (`cb2dc40d7295db570a0c895afe8bf06f86730085`). It is **not** an official upstream MailFlow release. Please report downstream issues in [`RayzorDuff/mailflow/issues`](https://github.com/RayzorDuff/mailflow/issues) rather than upstream. See the [Downstream Distribution Guide](docs/downstream/README.md) for features, installation, upgrade procedures, and AGPL-3.0 corresponding-source details.
+
 ## Licensing
 
 Licensing and paid options:

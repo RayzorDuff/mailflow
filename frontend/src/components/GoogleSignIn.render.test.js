@@ -66,10 +66,10 @@ async function render() {
 }
 describe('Google application selection', () => {
   test('shows organization labels and sends the selected client identity', async () => {
-    api.getGoogleClients = async () => [{ clientId: 'personal', label: 'Personal Gmail' }, { clientId: 'workspace', label: 'Rooted Psyche' }];
+    api.getGoogleClients = async () => [{ clientId: 'personal', label: 'Personal Gmail' }, { clientId: 'workspace', label: 'Workspace Gmail' }];
     await render();
     const select = document.querySelector('select');
-    assert.deepEqual([...select.options].map(o => o.textContent), ['Personal Gmail', 'Rooted Psyche']);
+    assert.deepEqual([...select.options].map(o => o.textContent), ['Personal Gmail', 'Workspace Gmail']);
     await React.act(async () => { select.value = 'workspace'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
     let destination;
     const original = window.HTMLAnchorElement.prototype.click;

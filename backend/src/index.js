@@ -55,19 +55,23 @@ import { reloadAuthSettings } from './services/authLimiter.js';
 import { closeWebSocketClients, createWebSocketServer, setupWebSocket } from './services/websocket.js';
 import { ImapManager } from './services/imapManager.js';
 import { getUpdateStatus } from './services/updateCheck.js';
+import { loadDownstreamMeta, getDownstreamReleaseInfo } from './services/downstreamMeta.js';
 import { recordHttp } from './services/performanceMetrics.js';
 import { shutDown } from './services/sendShutdown.js';
 import { startScheduledSender } from './services/scheduledSend.js';
 import { backfillMessageSearch } from './services/messageSearchBackfill.js';
 
 const packageMeta = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8'));
+const downstreamMeta = loadDownstreamMeta();
 let buildMeta = {};
 try {
   buildMeta = JSON.parse(readFileSync(new URL('../build-meta.json', import.meta.url), 'utf-8'));
 } catch {
   // Local dev runs may not have build metadata yet.
 }
-export const APP_VERSION = (process.env.APP_VERSION || buildMeta.version || packageMeta.version).replace(/^v[.]?/, '');
+export const APP_VERSION = (
+  process.env.APP_VERSION || buildMeta.version || downstreamMeta.downstreamRelease || packageMeta.version
+).replace(/^v[.]?/, '');
 
 const app = express();
 // Trust the frontend's reverse proxy so req.secure reflects HTTPS correctly.
@@ -204,7 +208,7 @@ app.use('/carddav', carddavRouter);
 app.all('/.well-known/carddav', (req, res) => res.redirect(308, '/carddav/'));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-app.get('/api/version', (_req, res) => res.json({ version: APP_VERSION, sha: process.env.BUILD_SHA || 'dev' }));
+app.get('/api/version', (_req, res) => res.json(getDownstreamReleaseInfo(APP_VERSION, process.env.BUILD_SHA || 'dev', downstreamMeta)));
 // Server-side update check (#261). Cached in updateCheck.js so repeated hits never
 // re-query GitHub; the browser only talks to MailFlow. Never throws into the response.
 app.get('/api/update', async (_req, res) => {

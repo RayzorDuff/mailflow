@@ -89,6 +89,8 @@ describe('ErrorBoundary (#441)', () => {
     try {
       const host = await mount(React.createElement(Boom));
       assert.match(host.textContent, /kaboom from a child/);
+      assert.match(host.textContent, /github\.com\/RayzorDuff\/mailflow\/issues/);
+      assert.doesNotMatch(host.textContent, /github\.com\/maathimself\/mailflow/);
     } finally {
       console.error = realError;
     }

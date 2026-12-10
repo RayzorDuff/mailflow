@@ -127,30 +127,30 @@ export default function LoginPage() {
       let data;
       if (mode === 'login') {
         data = await api.login(username, password);
-        if (data.requiresTOTP) {
-          setDeviceTrustAvailable(data.deviceTrustAvailable || false);
-          setTotpRequired(true);
-          setLoading(false);
-          return;
-        }
-        if (data.requiresEmailOTP) {
-          setDeviceTrustAvailable(data.deviceTrustAvailable || false);
-          setEmailHint(data.emailHint || '');
-          setEmailSendFailed(data.emailSendFailed === true);
-          setEmailOtpRequired(true);
-          setLoading(false);
-          return;
-        }
-        if (data.requiresMFAEnrollment) {
-          setEnrollStep('intro');
-          setEnrollCode('');
-          setEnrollData(null);
-          setMfaEnrollRequired(true);
-          setLoading(false);
-          return;
-        }
       } else {
         data = await api.register(username, password, inviteToken || undefined);
+      }
+      if (data.requiresTOTP) {
+        setDeviceTrustAvailable(data.deviceTrustAvailable || false);
+        setTotpRequired(true);
+        setLoading(false);
+        return;
+      }
+      if (data.requiresEmailOTP) {
+        setDeviceTrustAvailable(data.deviceTrustAvailable || false);
+        setEmailHint(data.emailHint || '');
+        setEmailSendFailed(data.emailSendFailed === true);
+        setEmailOtpRequired(true);
+        setLoading(false);
+        return;
+      }
+      if (data.requiresMFAEnrollment) {
+        setEnrollStep('intro');
+        setEnrollCode('');
+        setEnrollData(null);
+        setMfaEnrollRequired(true);
+        setLoading(false);
+        return;
       }
       setUser(data.user);
       await loadPreferences();
@@ -1025,6 +1025,18 @@ export default function LoginPage() {
             </button>
           </p>
         )}
+
+        <p style={{ textAlign: 'center', marginTop: 18, fontSize: 11.5, color: 'var(--text-tertiary)', lineHeight: 1.5 }}>
+          MailFlow (RootedOps Downstream) · AGPL-3.0 ·{' '}
+          <a
+            href="https://github.com/RayzorDuff/mailflow"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--text-secondary)', textDecoration: 'underline' }}
+          >
+            Corresponding source
+          </a>
+        </p>
       </div>
     </div>
   );

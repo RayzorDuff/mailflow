@@ -35,6 +35,11 @@ const ACCOUNTS = {
 };
 
 let session;
+const googleStates = new Map();
+vi.mock('../services/googleOAuthState.js', () => ({
+  createGoogleAuthorization: vi.fn(async (nonce, data) => { googleStates.set(nonce, data); session.oauthNonce = nonce; }),
+  consumeGoogleAuthorization: vi.fn(async nonce => { const data = googleStates.get(nonce); googleStates.delete(nonce); return data; }),
+}));
 function buildApp() {
   const app = express();
   app.use(express.json());
@@ -79,6 +84,7 @@ describe('repairing an account by signing in again', () => {
     for (const k of ENV_KEYS) delete process.env[k];
     session = { userId: 'user-1', save: (cb) => cb() };
     statements = [];
+    googleStates.clear();
     signedInAs = 'maria.lopez@outlook.com';
     mocks.query.mockReset().mockImplementation(async (sql, params) => pick(sql, params) || { rows: [] });
     const client = {
@@ -209,7 +215,7 @@ describe('repairing an account by signing in again', () => {
     process.env.GOOGLE_REDIRECT_URI = 'https://mail.example/oauth/google/callback';
     const start = await realFetch(`${base}/oauth/google?accountId=22222222-2222-4222-8222-222222222222`, { redirect: 'manual' });
     expect(start.status).toBe(302);
-    expect(session.oauthRepairAccountId).toBe('22222222-2222-4222-8222-222222222222');
+    expect(googleStates.get(session.oauthNonce).repairAccountId).toBe('22222222-2222-4222-8222-222222222222');
 
     signedInAs = 'other@gmail.com';
     const cb = await realFetch(`${base}/oauth/google/callback?code=c&state=${session.oauthNonce}`, { redirect: 'manual' });
@@ -382,7 +388,7 @@ describe('repairing an account by signing in again', () => {
     const cb = await realFetch(`${base}/oauth/google/callback?code=c&state=${session.oauthNonce}`, { redirect: 'manual' });
     expect(cb.headers.get('location')).toBe('/?oauth_success=google&oauth_result=1');
     const [[sql]] = txOwnershipCheck('22222222-2222-4222-8222-222222222222');
-    expect(sql).toBe('SELECT id, email_address FROM email_accounts WHERE id = $1 AND user_id = $2');
+    expect(sql).toBe('SELECT id, email_address, oauth_provider, oauth_client_id, managed_mailbox_id FROM email_accounts WHERE id = $1 AND user_id = $2 FOR UPDATE');
   });
 
   it('re-checks a Microsoft repair\'s account inside the sign-in transaction', async () => {

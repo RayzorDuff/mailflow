@@ -13,6 +13,9 @@
   <a href="https://mailflow.sh/#roadmap">Roadmap</a>
 </p>
 
+> [!NOTE]
+> **Downstream Distribution (`4.5.3-rootedops.1`)** — This branch (`downstream/rootedops` in `RayzorDuff/mailflow`) is an independently maintained, AGPL-3.0 downstream distribution based on upstream MailFlow 4.5.3 (`cb2dc40d7295db570a0c895afe8bf06f86730085`). It is **not** an official upstream MailFlow release. Please report downstream issues in [`RayzorDuff/mailflow/issues`](https://github.com/RayzorDuff/mailflow/issues) rather than upstream. See the [Downstream Distribution Guide](docs/downstream/README.md) for features, installation, upgrade procedures, and AGPL-3.0 corresponding-source details.
+
 ## Licensing
 
 Licensing and paid options:
@@ -773,3 +776,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md). Please don't open a p
 - IMAP/SMTP credentials are stored at rest in the database (standard for webmail clients — protect access to your server and database volume accordingly)
 - Responses set a strict `Content-Security-Policy`, clickjacking protection via `X-Frame-Options`, and a restrictive `Referrer-Policy`
 - Email HTML is sanitized before rendering, including stripping external `url()` references from CSS style blocks to prevent tracking
+
+## Managed mailboxes
+
+For administrator-prepared individual IMAP/SMTP accounts, see [Managed mailboxes](docs/managed-mailboxes.md).
+
+See [administrative machine provisioning](docs/admin-machine-provisioning.md) for optional scoped external mailbox lifecycle access.

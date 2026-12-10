@@ -294,6 +294,14 @@ export const api = {
 
   // Admin
   admin: {
+    managedMailboxes: {
+      list: () => request('GET', '/admin/managed-mailboxes'),
+      create: (target, configuration) => request('POST', '/admin/managed-mailboxes', { target, configuration }),
+      update: (id, configuration) => request('PUT', `/admin/managed-mailboxes/${id}`, { configuration }),
+      retry: id => request('POST', `/admin/managed-mailboxes/${id}/retry`, {}),
+      revoke: id => request('POST', `/admin/managed-mailboxes/${id}/revoke`, { deleteCachedMail: true }),
+      remove: id => request('DELETE', `/admin/managed-mailboxes/${id}`, { deleteCachedMail: true }),
+    },
     getUsers: (params) => request('GET', '/admin/users' + (params ? '?' + new URLSearchParams(params) : '')),
     updateUser: (id, data) => request('PATCH', `/admin/users/${id}`, data),
     deleteUser: (id) => request('DELETE', `/admin/users/${id}`),
@@ -472,6 +480,13 @@ export const api = {
     return res.ok ? (await res.json()).result : null;
   },
   getIntegrationsStatus: () => request('GET', '/integrations/status'),
+  getGoogleClients: () => request('GET', '/integrations/google/clients'),
+  getManagedGoogleClients: () => request('GET', '/integrations/google/clients/manage'),
+  saveGoogleClient: (config) => request('PUT', '/integrations/google/clients', config),
+  deleteGoogleClient: (clientId) => request('DELETE', `/integrations/google/clients/${encodeURIComponent(clientId)}`),
+  getGoogleDefaultMeta: () => request('GET', '/integrations/google/default/meta'),
+  setGoogleDefaultReplacement: (replacedByClientId) => request('PUT', '/integrations/google/default/replacement', { replacedByClientId }),
+  getGoogleAccountReplacement: (accountId) => request('GET', `/integrations/google/accounts/${encodeURIComponent(accountId)}/replacement`),
   saveIntegration: (provider, config) => request('POST', `/integrations/${provider}`, config),
   deleteIntegration: (provider) => request('DELETE', `/integrations/${provider}`),
   setMsBuiltinApp: (enabled) => request('PUT', '/integrations/microsoft/builtin-app', { enabled }),

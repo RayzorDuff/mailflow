@@ -1,4 +1,5 @@
-FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
+ARG NODE_BASE=node:22-alpine
+FROM --platform=$BUILDPLATFORM ${NODE_BASE} AS deps
 
 WORKDIR /app
 
@@ -8,7 +9,7 @@ COPY backend/package.json backend/package-lock.json ./
 ARG TARGETARCH
 RUN npm ci --omit=dev --os=linux --libc=musl --cpu="$([ "$TARGETARCH" = arm64 ] && echo arm64 || echo x64)"
 
-FROM node:22-alpine AS runtime
+FROM ${NODE_BASE} AS runtime
 
 WORKDIR /app
 
@@ -19,9 +20,10 @@ ENV BUILD_SHA=${BUILD_SHA:-dev}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . /repo
 RUN cp /repo/backend/package.json ./package.json && \
+    if [ -f /repo/downstream-release.json ]; then cp /repo/downstream-release.json ./downstream-release.json; fi && \
     cp -R /repo/backend/src ./src && \
     cp -R /repo/backend/migrations ./migrations && \
-    APP_VERSION_VALUE="${APP_VERSION:-$(node -p "require('./package.json').version")}"; \
+    APP_VERSION_VALUE="${APP_VERSION:-$(node -p "try{require('./downstream-release.json').downstreamRelease||require('./package.json').version}catch{require('./package.json').version}")}"; \
     APP_VERSION_VALUE="$(printf '%s' "$APP_VERSION_VALUE" | sed 's/^v[.]//' | sed 's/^v//')"; \
     printf '{"version":"%s"}\n' "$APP_VERSION_VALUE" > ./build-meta.json && \
     mkdir -p /var/cache/mailflow/images && \

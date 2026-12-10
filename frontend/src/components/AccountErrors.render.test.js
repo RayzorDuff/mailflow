@@ -168,6 +168,16 @@ describe('Settings > Accounts: the callout on the account row', () => {
     api.pollMsDeviceFlow = async () => pollResult;
     await render(AdminPanel, { user: { id: 'u1', isAdmin }, accounts: [acct], adminTab: 'accounts', accountsIntent: intent });
   };
+  test('a managed mailbox directs credential repair to an administrator and keeps personal preferences editable', async () => {
+    const managed = account('connection', { managed_mailbox_id: 'assignment', oauth_provider: null });
+    await openAccounts(managed);
+    assert.ok(text().includes('admin.managedMailboxes.managed'));
+    assert.ok(text().includes('admin.managedMailboxes.userNotice'));
+    assert.equal(doc.querySelector('button[title="common.remove"]'), null);
+    await click(doc.querySelector('button[title="common.edit"]'));
+    assert.equal(doc.querySelector('input[type="password"]'), null);
+    assert.ok(text().includes('admin.accounts.displayName'));
+  });
   const callout = () => doc.querySelector('[data-error-kind]');
   const buttons = () => [...callout().querySelectorAll('button, a')].map(b => b.textContent.trim());
 

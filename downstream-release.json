@@ -1,0 +1,12 @@
+{
+  "distribution": "rootedops-downstream",
+  "displayName": "MailFlow (RootedOps Downstream)",
+  "downstreamRelease": "4.5.3-rootedops.1",
+  "upstreamVersion": "4.5.3",
+  "upstreamSha": "cb2dc40d7295db570a0c895afe8bf06f86730085",
+  "sourceRepository": "https://github.com/RayzorDuff/mailflow",
+  "sourceBranch": "downstream/rootedops",
+  "issuesUrl": "https://github.com/RayzorDuff/mailflow/issues",
+  "upstreamRepository": "https://github.com/maathimself/mailflow",
+  "license": "AGPL-3.0"
+}

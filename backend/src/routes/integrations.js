@@ -1,11 +1,43 @@
 import { Router } from 'express';
-import { query } from '../services/db.js';
+import * as db from '../services/db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import { encrypt, decrypt, isEncrypted } from '../services/encryption.js';
 import { clearRefreshFailure } from '../services/accountErrorCode.js';
 import { getMsConfig, msBuiltinAppEnabled, msBuiltinAppShipped, msPersonalAccountsAvailable, msPersonalSignInVia, msWorkAccountsAvailable } from '../services/microsoftOAuthClient.js';
 import { getGoogleConfig, isOAuthSetting } from '../services/oauthEnv.js';
-import { googleClientChoices, loadGoogleClients, saveGoogleClient } from '../services/googleOAuthConfig.js';
+import {
+  GOOGLE_CLIENTS_KEY,
+  countGoogleClientAccounts,
+  countGoogleDefaultAccounts,
+  deleteGoogleClient,
+  googleClientChoices,
+  loadDefaultGoogleReplacement,
+  loadGoogleClients,
+  resolveGoogleReplacement,
+  saveDefaultGoogleReplacement,
+  saveGoogleClient,
+} from '../services/googleOAuthConfig.js';
+import { findOwnedAccount } from '../services/ownership.js';
+import { isUuid } from '../utils/uuid.js';
+
+const { query } = db;
+const runGoogleConfigTx = (fn) => (Object.keys(db).includes('withTransaction') && typeof db.withTransaction === 'function'
+  ? db.withTransaction(async client => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [GOOGLE_CLIENTS_KEY]);
+    return fn(client);
+  })
+  : fn({ query }));
+
+function sendGoogleConfigError(res, err, fallback = 'Unable to save Google OAuth application') {
+  if (err?.publicMessage) {
+    const body = { error: err.publicMessage };
+    if (err.code) body.code = err.code;
+    if (typeof err.accountCount === 'number') body.accountCount = err.accountCount;
+    return res.status(err.status || 400).json(body);
+  }
+  // No raw validation or database error here: it may include credentials.
+  return res.status(400).json({ error: fallback });
+}
 
 const router = Router();
 router.use(requireAuth);
@@ -167,14 +199,75 @@ router.get('/google/clients', async (_req, res) => {
 // Never return either ciphertext or plaintext client secrets.
 router.get('/google/clients/manage', requireAdmin, async (_req, res) => {
   const legacyId = getGoogleConfig().clientId;
-  const configs = await loadGoogleClients();
+  const [configs, counts] = await Promise.all([loadGoogleClients(), countGoogleClientAccounts()]);
   res.json(configs.filter(app => app.clientId !== legacyId).map(app => ({
     clientId: app.clientId,
     label: app.label,
     redirectUri: app.redirectUri,
     enabled: app.enabled !== false,
     hasSecret: !!app.clientSecret,
+    accountCount: counts.get(app.clientId) || 0,
+    replacedByClientId: app.replacedByClientId || null,
   })));
+});
+
+// Metadata for the default Google OAuth application, including .env precedence,
+// connected account count (with legacy unbound accounts), and replacement target.
+router.get('/google/default/meta', requireAdmin, async (_req, res) => {
+  const google = getGoogleConfig();
+  const [storedRes, accountCount, replacedByClientId] = await Promise.all([
+    query('SELECT config FROM integration_config WHERE provider = $1', ['google']),
+    countGoogleDefaultAccounts(google.clientId),
+    loadDefaultGoogleReplacement(),
+  ]);
+  const hasStoredRow = storedRes.rows.length > 0 && isOAuthSetting(storedRes.rows[0].config?.clientId);
+  const envClientId = isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_ID) ? ENV_DEFAULTS.GOOGLE_CLIENT_ID : null;
+  const hasEnvFallback = !!envClientId
+    && isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_SECRET)
+    && isOAuthSetting(ENV_DEFAULTS.GOOGLE_REDIRECT_URI);
+  const source = hasStoredRow ? (envClientId ? 'saved_over_env' : 'saved') : (envClientId ? 'env' : 'none');
+  res.json({
+    configured: !!google.clientId,
+    clientId: google.clientId || null,
+    source,
+    hasEnvFallback,
+    envClientId,
+    accountCount,
+    replacedByClientId,
+  });
+});
+
+router.put('/google/default/replacement', requireAdmin, async (req, res) => {
+  const input = req.body;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return res.status(400).json({ error: 'Invalid replacement application request' });
+  }
+  try {
+    const saved = await saveDefaultGoogleReplacement(input.replacedByClientId ?? null);
+    res.json({ ok: true, ...saved });
+  } catch (err) {
+    sendGoogleConfigError(res, err, 'Unable to update default Google application replacement');
+  }
+});
+
+// Authenticated user lookup for whether an owned Google mailbox has an
+// administrator-approved replacement Google application for explicit reauthorization.
+router.get('/google/accounts/:accountId/replacement', async (req, res) => {
+  const { accountId } = req.params;
+  if (!isUuid(accountId)) return res.status(400).json({ error: 'Invalid account ID' });
+  const account = await findOwnedAccount(req.session.userId, accountId, { columns: 'id, oauth_provider, oauth_client_id' });
+  if (!account) return res.status(404).json({ error: 'Account not found' });
+  if (account.oauth_provider !== 'google') return res.json({ currentLabel: null, replacement: null });
+  const currentClientId = account.oauth_client_id ?? getGoogleConfig().clientId;
+  const [configs, replacement] = await Promise.all([
+    loadGoogleClients(),
+    resolveGoogleReplacement(currentClientId),
+  ]);
+  const current = configs.find(app => app.clientId === currentClientId);
+  res.json({
+    currentLabel: current?.label || null,
+    replacement: replacement ? { clientId: replacement.clientId, label: replacement.label } : null,
+  });
 });
 
 router.put('/google/clients', requireAdmin, async (req, res) => {
@@ -192,9 +285,18 @@ router.put('/google/clients', requireAdmin, async (req, res) => {
     const saved = await saveGoogleClient(input);
     await recoverAfterChange(req, 'google');
     res.json(saved);
-  } catch {
-    // No raw validation or database error here: it may include credentials.
-    res.status(400).json({ error: 'Unable to save Google OAuth application' });
+  } catch (err) {
+    sendGoogleConfigError(res, err, 'Unable to save Google OAuth application');
+  }
+});
+
+router.delete('/google/clients/:clientId', requireAdmin, async (req, res) => {
+  try {
+    const removed = await deleteGoogleClient(req.params.clientId);
+    await recoverAfterChange(req, 'google');
+    res.json({ ok: true, ...removed });
+  } catch (err) {
+    sendGoogleConfigError(res, err, 'Unable to delete Google OAuth application');
   }
 });
 
@@ -237,21 +339,52 @@ router.post('/:provider', requireAdmin, async (req, res) => {
   }
 
   // Replacing the legacy client cannot silently strand existing grants, including
-  // accounts whose identity predates per-client binding. Add a second app instead.
+  // accounts whose identity predates per-client binding. Add an additional app and
+  // migrate accounts via explicit reauthorization first.
   if (provider === 'google') {
-    const current = getGoogleConfig().clientId;
-    const next = isOAuthSetting(config.clientId) ? config.clientId : ENV_DEFAULTS.GOOGLE_CLIENT_ID;
-    const nextSecret = isOAuthSetting(config.clientSecret) ? (isEncrypted(config.clientSecret) ? decrypt(config.clientSecret) : config.clientSecret) : ENV_DEFAULTS.GOOGLE_CLIENT_SECRET;
-    if (current && (next !== current || !isOAuthSetting(nextSecret))) {
-      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
-      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application. Add an additional application instead.' });
-    }
-    if (next) {
-      const clients = await loadGoogleClients();
-      if (clients.some(app => app.clientId === next && app.clientId !== current)) {
-        return res.status(409).json({ error: 'Client ID already configured as an additional application' });
+    const blocked = await runGoogleConfigTx(async (tx) => {
+      const current = getGoogleConfig().clientId;
+      const next = isOAuthSetting(config.clientId) ? config.clientId : ENV_DEFAULTS.GOOGLE_CLIENT_ID;
+      const nextSecret = isOAuthSetting(config.clientSecret) ? (isEncrypted(config.clientSecret) ? decrypt(config.clientSecret) : config.clientSecret) : ENV_DEFAULTS.GOOGLE_CLIENT_SECRET;
+      if (current && (next !== current || !isOAuthSetting(nextSecret))) {
+        const linked = await tx.query(
+          `SELECT COUNT(*)::int AS count FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2)`,
+          ['google', current],
+        );
+        const accountCount = Number(linked.rows[0]?.count ?? linked.rows.length ?? 0);
+        if (accountCount > 0) {
+          return {
+            status: 409,
+            body: {
+              error: `Cannot replace the default Google application while ${accountCount} connected Google ${accountCount === 1 ? 'account depends' : 'accounts depend'} on it. Add an additional application and reauthorize affected accounts first.`,
+              code: 'google_client_in_use',
+              accountCount,
+            },
+          };
+        }
       }
-    }
+      if (next) {
+        const clients = await loadGoogleClients(tx);
+        if (clients.some(app => app.clientId === next && app.clientId !== current)) {
+          return { status: 409, body: { error: 'Client ID already configured as an additional application', code: 'google_client_duplicate' } };
+        }
+      }
+      // Encrypt clientSecret at rest — handles both new writes and migration of legacy plaintext values
+      if (config.clientSecret && !isEncrypted(config.clientSecret)) {
+        config.clientSecret = encrypt(config.clientSecret);
+      }
+      await tx.query(`
+        INSERT INTO integration_config (provider, config)
+        VALUES ($1, $2)
+        ON CONFLICT (provider) DO UPDATE
+        SET config = EXCLUDED.config, updated_at = NOW()
+      `, [provider, config]);
+      return null;
+    });
+    if (blocked) return res.status(blocked.status).json(blocked.body);
+    applyConfigToEnv(provider, config);
+    await recoverAfterChange(req, provider);
+    return res.json({ ok: true });
   }
 
   // Encrypt clientSecret at rest — handles both new writes and migration of legacy plaintext values
@@ -276,12 +409,33 @@ router.post('/:provider', requireAdmin, async (req, res) => {
 // Delete integration config — admin only
 router.delete('/:provider', requireAdmin, async (req, res) => {
   if (req.params.provider === 'google') {
-    const current = getGoogleConfig().clientId;
-    if (current && (current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID
-        || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_SECRET) || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_REDIRECT_URI))) {
-      const linked = await query("SELECT id FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2) LIMIT 1", ['google', current]);
-      if (linked.rows.length) return res.status(409).json({ error: 'Existing Google mailboxes depend on the default application' });
-    }
+    const blocked = await runGoogleConfigTx(async (tx) => {
+      const current = getGoogleConfig().clientId;
+      if (current && (current !== ENV_DEFAULTS.GOOGLE_CLIENT_ID
+          || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_CLIENT_SECRET) || !isOAuthSetting(ENV_DEFAULTS.GOOGLE_REDIRECT_URI))) {
+        const linked = await tx.query(
+          `SELECT COUNT(*)::int AS count FROM email_accounts WHERE oauth_provider = $1 AND (oauth_client_id IS NULL OR oauth_client_id = $2)`,
+          ['google', current],
+        );
+        const accountCount = Number(linked.rows[0]?.count ?? linked.rows.length ?? 0);
+        if (accountCount > 0) {
+          return {
+            status: 409,
+            body: {
+              error: `Cannot remove the default Google application while ${accountCount} connected Google ${accountCount === 1 ? 'account depends' : 'accounts depend'} on it. Configure a replacement application and reauthorize affected accounts first.`,
+              code: 'google_client_in_use',
+              accountCount,
+            },
+          };
+        }
+      }
+      await tx.query('DELETE FROM integration_config WHERE provider = $1', ['google']);
+      return null;
+    });
+    if (blocked) return res.status(blocked.status).json(blocked.body);
+    clearConfigFromEnv('google');
+    await recoverAfterChange(req, 'google');
+    return res.json({ ok: true });
   }
   await query(
     'DELETE FROM integration_config WHERE provider = $1',

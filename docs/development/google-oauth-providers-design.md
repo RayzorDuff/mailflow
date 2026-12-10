@@ -57,6 +57,15 @@ back from a missing original client to another application's secret.
 Repair locks the owned row and rechecks provider, client and address. Add Account
 cannot bypass original-client binding for an already-connected Google mailbox.
 Disabled applications reject new consent but continue renewal and owned repair.
-No account or application removal endpoint was introduced. Password/Microsoft
-configuration remains independently managed. Infrastructure/release acceptance
-is tracked in RootedOps #180; managed provisioning remains separate in PR #2.
+Unused additional applications support safe in-place Client ID correction and
+explicit confirmed deletion (`DELETE /api/integrations/google/clients/:clientId`).
+Applications with connected accounts reject Client ID replacement and deletion
+with HTTP 409 (reporting the affected account count) under a shared/exclusive
+PostgreSQL advisory lock serialized with OAuth callbacks. Administrators may
+designate an enabled replacement application (`replacedByClientId` /
+`PUT /api/integrations/google/default/replacement`) so affected users can
+explicitly reauthorize (`?accountId=...&clientId=...&replaceClient=1`) while
+preserving MailFlow account IDs, cached messages and settings; once all accounts
+have reauthorized, the retiring additional application can be deleted.
+Password/Microsoft configuration remains independently managed. Infrastructure/release
+acceptance is tracked in RootedOps #180; managed provisioning remains separate in PR #2.
